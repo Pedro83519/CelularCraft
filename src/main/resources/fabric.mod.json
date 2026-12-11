@@ -1,0 +1,23 @@
+{
+	"schemaVersion": 1,
+	"id": "celularcraft",
+	"version": "${version}",
+	"name": "CelularCraft",
+	"description": "Um celular funcional no Minecraft: chamadas, videochamadas, audios, mensagens e grupos. Requer Simple Voice Chat.",
+	"authors": ["Voce"],
+	"license": "CC0-1.0",
+	"icon": "assets/celularcraft/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["com.celularcraft.CelularCraft"],
+		"client": ["com.celularcraft.client.CelularCraftClient"],
+		"voicechat": ["com.celularcraft.voice.PhoneVoicePlugin"]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~1.21.11",
+		"java": ">=21",
+		"fabric-api": "*",
+		"voicechat": "*"
+	}
+}
