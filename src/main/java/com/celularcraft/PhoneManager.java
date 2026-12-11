@@ -10,7 +10,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.storage.LevelResource;
 
 import java.io.DataInputStream;
@@ -149,7 +148,7 @@ public class PhoneManager {
 					ServerPlayer callee = online(c.callee);
 					ServerPlayer caller = online(c.caller);
 					if (callee != null) {
-						callee.playNotifySound(SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.MASTER, 1.0f, 1.3f);
+						callee.playSound(SoundEvents.NOTE_BLOCK_BELL.value(), 1.0f, 1.3f);
 						callee.displayClientMessage(Component.literal("Chamada de " + name(c.caller) + " - abra o celular"), true);
 					}
 					if (caller != null) {
@@ -308,7 +307,7 @@ public class PhoneManager {
 				String pre = frames > 0 ? "[audio]" : text;
 				String who = c.group ? name(from) + " em " + c.name : name(from);
 				o.displayClientMessage(Component.literal("Mensagem de " + who + ": " + pre), true);
-				o.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.MASTER, 0.8f, 1.5f);
+				o.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.8f, 1.5f);
 			}
 			sendState(o);
 		}
