@@ -12,8 +12,10 @@ Chamada de voz, videochamada, mensagens, audios e grupos.
 ## Como obter o .jar sem instalar nada (GitHub)
 1. Crie um repositorio no github.com e envie todos os arquivos desta pasta.
 2. Aba **Actions** -> workflow **build** -> aguarde ficar verde.
-3. Em **Artifacts**, baixe `Artifacts` (zip) e pegue `celularcraft-1.0.0.jar`
-   (nao use o `-sources.jar`).
+3. Em **Artifacts**, baixe `celularcraft-jar` (zip) e pegue `celularcraft-1.0.0.jar`.
+   **Link fixo de download:** na aba do repositorio, crie uma tag `v1.0.0`
+   (Releases > Draft a new release > Choose a tag > criar `v1.0.0` > Publish).
+   O workflow compila e anexa o .jar na pagina de Releases.
 4. Coloque o .jar na pasta `mods` junto com Fabric API e Simple Voice Chat.
 
 Alternativa local: JDK 21+ e `./gradlew build` -> `build/libs/celularcraft-1.0.0.jar`.
@@ -24,5 +26,6 @@ Alternativa local: JDK 21+ e `./gradlew build` -> `build/libs/celularcraft-1.0.0
 - Mic no chat: grava audio de ate 30 s (fale no Simple Voice Chat; em push-to-talk, segure a tecla). Toque em Parar para enviar.
 - Em chamada, ninguem por perto ouve voce; so quem esta na ligacao.
 - Videochamada: mostra o rosto (skin) do outro jogador e o seu; a camera pode ser ligada/desligada. Nao e video real da tela.
+- Conversas com mensagens novas mostram (n) na lista.
 - Dados salvos no mundo: `<mundo>/celularcraft/`.
 - Teste com 2 jogadores (servidor ou LAN).
