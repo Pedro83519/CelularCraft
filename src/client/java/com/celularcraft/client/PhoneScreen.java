@@ -56,6 +56,8 @@ public class PhoneScreen extends Screen {
 	private long pageAt = System.currentTimeMillis();
 	private int px, py, ph, cx0, cx1, cw, y0, y1;
 	private Theme t = Theme.get(0);
+	/** true depois do primeiro init(): no 1.21.11 `minecraft` nunca e null, entao este flag substitui essa checagem. */
+	private boolean built = false;
 
 	public PhoneScreen() {
 		super(Component.literal("Celular"));
@@ -96,7 +98,7 @@ public class PhoneScreen extends Screen {
 	}
 
 	public void onState() {
-		if (this.minecraft == null) return; // ainda nao inicializada (HUD)
+		if (!built) return; // ainda nao inicializada (HUD): init(w, h) ainda nao rodou
 		if (ClientState.call() == null && page == Page.CALL) page = Page.HOME;
 		if (ClientState.ringingIn()) page = Page.CALL;
 		rebuildWidgets();
@@ -240,6 +242,7 @@ public class PhoneScreen extends Screen {
 			case CALL -> callPage(call);
 		}
 		if (page == Page.CALLS) ClientState.markCallsSeen();
+		built = true;
 	}
 
 	private void chrome() {

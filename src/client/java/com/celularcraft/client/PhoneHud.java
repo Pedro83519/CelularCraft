@@ -58,7 +58,9 @@ public final class PhoneHud {
 		int w = mc.getWindow().getGuiScaledWidth();
 		int h = mc.getWindow().getGuiScaledHeight();
 		PhoneScreen s = instance();
-		if (s.width != w || s.height != h) s.init(mc, w, h);
+		// 1.21.11: Screen.init(int, int) e final; `minecraft` e `font` ja vem do construtor. Na primeira chamada monta a
+		// interface; nas seguintes (janela redimensionada) reposiciona/reconstroi os widgets.
+		if (s.width != w || s.height != h) s.init(w, h);
 		float inv = 1f - progress;
 		s.renderHud(g, 1f - inv * inv * inv);
 	}

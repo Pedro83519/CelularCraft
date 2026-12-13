@@ -18,7 +18,7 @@ Celular no Minecraft para usar em **qualquer servidor**: nao e um item, nao prec
 - O servidor precisa permitir `/msg` e usar a mensagem padrao do Minecraft; plugins que mudam esse formato nao sao reconhecidos.
 
 ## Em servidores COM o mod (o dono instala o .jar no servidor, alem de Fabric API e Simple Voice Chat)
-Tudo funciona: mensagens em tempo real, grupos, chamadas de voz, videochamada (camera virtual com a skin, nao e video real),
+Tudo funciona: mensagens em tempo real, grupos, chamadas de voz, videochamada (imagem do mundo do jogo em baixa resolucao; NAO usa webcam),
 audios, historico de chamadas e ajustes salvos no mundo (`<mundo>/celularcraft/`).
 
 ## Novidades (QOL)

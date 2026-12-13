@@ -13,6 +13,11 @@ import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.resources.Identifier;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Video "camera do jogo": captura a imagem do mundo (sem HUD e sem o celular), reduz, envia como PNG pequeno e
@@ -30,6 +35,30 @@ public final class PhoneVideo {
 	private static long lastFrameMs, lastCapture;
 	private static volatile boolean pending;
 	private static boolean failed;
+
+	/** Codifica os quadros fora da thread de renderizacao (uma thread so, mantem a ordem). */
+	private static final ExecutorService ENCODER = Executors.newSingleThreadExecutor(r -> {
+		Thread t = new Thread(r, "celularcraft-video");
+		t.setDaemon(true);
+		return t;
+	});
+
+	/**
+	 * NativeImage -> bytes PNG. O 1.21.11 nao tem mais NativeImage.asByteArray(); a API publica que sobrou para PNG e
+	 * writeToFile(Path), entao o quadro (96 px, poucos KB) passa por um arquivo temporario que e apagado em seguida.
+	 */
+	private static byte[] encodePng(NativeImage image) throws IOException {
+		Path tmp = Files.createTempFile("celularcraft_frame", ".png");
+		try {
+			image.writeToFile(tmp);
+			return Files.readAllBytes(tmp);
+		} finally {
+			try {
+				Files.deleteIfExists(tmp);
+			} catch (IOException ignored) {
+			}
+		}
+	}
 
 	public static boolean failed() {
 		return failed;
@@ -59,21 +88,29 @@ public final class PhoneVideo {
 		int factor = Math.max(1, Math.round(mc.getWindow().getWidth() / (float) TARGET_WIDTH));
 		try {
 			Screenshot.takeScreenshot(mc.getMainRenderTarget(), factor, image -> {
-				byte[] png = null;
+				// o NativeImage e nosso: quem codifica fecha, mesmo se o executor recusar a tarefa
 				try {
-					png = image.asByteArray();
-				} catch (Exception e) {
-					CelularCraft.LOGGER.warn("Falha ao codificar quadro da camera", e);
-				} finally {
+					ENCODER.execute(() -> {
+						byte[] png = null;
+						try {
+							png = encodePng(image);
+						} catch (Throwable e) {
+							CelularCraft.LOGGER.warn("Falha ao codificar quadro da camera", e);
+						} finally {
+							image.close();
+						}
+						final byte[] data = png;
+						mc.execute(() -> {
+							pending = false;
+							if (data != null && PhonePayloads.validFrame(data) && ClientPlayNetworking.canSend(PhonePayloads.FrameC2S.TYPE)) {
+								ClientPlayNetworking.send(new PhonePayloads.FrameC2S(data));
+							}
+						});
+					});
+				} catch (RuntimeException e) {
 					image.close();
+					mc.execute(() -> pending = false);
 				}
-				final byte[] data = png;
-				mc.execute(() -> {
-					pending = false;
-					if (data != null && PhonePayloads.validFrame(data) && ClientPlayNetworking.canSend(PhonePayloads.FrameC2S.TYPE)) {
-						ClientPlayNetworking.send(new PhonePayloads.FrameC2S(data));
-					}
-				});
 			});
 		} catch (Throwable t) {
 			CelularCraft.LOGGER.error("Captura da camera do jogo indisponivel; desativando", t);
