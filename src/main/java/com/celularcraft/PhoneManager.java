@@ -1,15 +1,19 @@
 package com.celularcraft;
 
-import com.celularcraft.voice.PhoneVoicePlugin;
+import com.celularcraft.PhoneData.CallLog;
+import com.celularcraft.PhoneData.Conv;
+import com.celularcraft.PhoneData.Msg;
+import com.celularcraft.PhoneData.Settings;
+import com.celularcraft.voice.Voice;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.level.storage.LevelResource;
 
 import java.io.DataInputStream;
@@ -18,53 +22,33 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Toda a logica do celular no servidor: contatos, conversas, grupos, chamadas e audios. */
+/** Toda a logica do celular no servidor: contatos, conversas, grupos, chamadas, audios e ajustes. */
 public class PhoneManager {
 	public static final PhoneManager I = new PhoneManager();
 	private static final Gson GSON = new Gson();
+
 	private static final int MAX_FRAMES = 1500;   // 30 s de audio (20 ms por frame)
 	private static final int MIN_FRAMES = 10;     // 0,2 s
-	private static final int STATE_MSGS = 25;
-	private static final int STATE_CONVS = 20;
+	private static final int STATE_MSGS = 30;
+	private static final int STATE_CONVS = 25;
+	private static final int STATE_HIST = 30;
+	private static final int MAX_MSGS = 150;
 	private static final int RING_TICKS = 600;    // 30 s tocando
+	private static final int MAX_ACTIONS_PER_SECOND = 30;
 
-	// ---------- dados salvos ----------
-	public static class Msg {
-		public String from;   // uuid
-		public String text;
-		public int frames;    // >0 = mensagem de audio
-		public String audio;  // id do arquivo de audio
-	}
-
-	public static class Conv {
-		public String id;
-		public String name;           // so grupos
-		public boolean group;
-		public List<String> members = new ArrayList<>();
-		public List<Msg> msgs = new ArrayList<>();
-		public long last;
-		public int total;             // total de mensagens ja enviadas (so cresce)
-	}
-
-	public static class Data {
-		public Map<String, String> names = new LinkedHashMap<>();
-		public List<Conv> convs = new ArrayList<>();
-	}
-
-	// ---------- estado em memoria ----------
 	static class Call {
 		UUID caller, callee;
 		boolean video, active;
 		long startTick, activeTick;
 		boolean muteCaller, muteCallee;
-		boolean camCaller = true, camCallee = true;
+		boolean camCaller = false, camCallee = false;   // a camera so liga por escolha do jogador
 
 		UUID other(UUID me) { return me.equals(caller) ? callee : caller; }
 		boolean isMuted(UUID me) { return me.equals(caller) ? muteCaller : muteCallee; }
@@ -77,13 +61,16 @@ public class PhoneManager {
 	}
 
 	private MinecraftServer server;
-	private Data data = new Data();
+	private PhoneData.Data data = new PhoneData.Data();
 	private Path dir;
 	private long tick;
+	private volatile boolean dirty;
 	private final Map<UUID, Call> calls = new ConcurrentHashMap<>();
 	private final Map<UUID, Rec> recs = new ConcurrentHashMap<>();
+	private final Map<UUID, long[]> rate = new HashMap<>();
+	private final Map<UUID, Long> lastFrame = new ConcurrentHashMap<>();
 
-	// ---------- ciclo de vida ----------
+	// ------------------------------------------------------------ ciclo de vida
 	public void onServerStart(MinecraftServer s) {
 		server = s;
 		dir = s.getWorldPath(LevelResource.ROOT).resolve("celularcraft");
@@ -91,7 +78,7 @@ public class PhoneManager {
 			Files.createDirectories(dir.resolve("audio"));
 			Path f = dir.resolve("data.json");
 			if (Files.exists(f)) {
-				Data d = GSON.fromJson(Files.readString(f), Data.class);
+				PhoneData.Data d = GSON.fromJson(Files.readString(f), PhoneData.Data.class);
 				if (d != null) data = d;
 			}
 		} catch (Exception e) {
@@ -103,11 +90,17 @@ public class PhoneManager {
 		save();
 		calls.clear();
 		recs.clear();
+		rate.clear();
 		server = null;
+	}
+
+	private void markDirty() {
+		dirty = true;
 	}
 
 	private synchronized void save() {
 		if (dir == null) return;
+		dirty = false;
 		try {
 			Files.writeString(dir.resolve("data.json"), GSON.toJson(data));
 		} catch (Exception e) {
@@ -117,14 +110,16 @@ public class PhoneManager {
 
 	public void onJoin(ServerPlayer p) {
 		data.names.put(p.getUUID().toString(), p.getName().getString());
-		save();
+		markDirty();
 		for (ServerPlayer o : server.getPlayerList().getPlayers()) sendState(o);
 	}
 
 	public void onLeave(ServerPlayer p) {
 		UUID id = p.getUUID();
 		recs.remove(id);
-		PhoneVoicePlugin.stop(id);
+		rate.remove(id);
+		lastFrame.remove(id);
+		Voice.stop(id);
 		if (calls.containsKey(id)) endCall(id);
 		if (server != null) {
 			for (ServerPlayer o : server.getPlayerList().getPlayers()) {
@@ -133,10 +128,12 @@ public class PhoneManager {
 		}
 	}
 
-	// ---------- tick ----------
+	// ------------------------------------------------------------ tick
 	public void tick() {
 		tick++;
 		if (server == null) return;
+		if (dirty && tick % 100 == 0) save();
+
 		for (Call c : new HashSet<>(calls.values())) {
 			if (!c.active) {
 				long age = tick - c.startTick;
@@ -148,12 +145,12 @@ public class PhoneManager {
 					ServerPlayer callee = online(c.callee);
 					ServerPlayer caller = online(c.caller);
 					if (callee != null) {
-						callee.playSound(SoundEvents.NOTE_BLOCK_BELL.value(), 1.0f, 1.3f);
-						callee.displayClientMessage(Component.literal("Chamada de " + name(c.caller) + " - abra o celular"), true);
+						Settings s = settings(c.callee);
+						boolean quiet = s.muted.contains(c.caller.toString());
+						if (s.ring && !quiet) ServerPlayNetworking.send(callee, new PhonePayloads.Sfx(0, s.tone));
+						if (s.notif && !quiet) callee.displayClientMessage(Component.literal("Chamada de " + name(c.caller) + " - abra o celular"), true);
 					}
-					if (caller != null) {
-						caller.displayClientMessage(Component.literal("Chamando " + name(c.callee) + "..."), true);
-					}
+					if (caller != null) caller.displayClientMessage(Component.literal("Chamando " + name(c.callee) + "..."), true);
 				}
 			} else if (tick % 20 == 0) {
 				String t = fmt((int) ((tick - c.activeTick) / 20));
@@ -172,7 +169,7 @@ public class PhoneManager {
 		}
 	}
 
-	// ---------- voz (chamado pela thread do Simple Voice Chat) ----------
+	// ------------------------------------------------------------ voz (thread do Simple Voice Chat)
 	public boolean onMic(UUID id, byte[] opus) {
 		Rec r = recs.get(id);
 		if (r != null) {
@@ -185,16 +182,16 @@ public class PhoneManager {
 			MinecraftServer s = server;
 			if (s != null) {
 				ServerPlayer o = s.getPlayerList().getPlayer(c.other(id));
-				if (o != null) PhoneVoicePlugin.forward(id, o, opus);
+				if (o != null) Voice.forward(id, o, opus);
 			}
 			return true;
 		}
 		return false;
 	}
 
-	// ---------- comandos vindos do cliente ----------
+	// ------------------------------------------------------------ comandos do cliente (validados)
 	public void handle(ServerPlayer p, String raw) {
-		if (server == null) return;
+		if (server == null || raw.length() > 2000 || !allow(p.getUUID())) return;
 		JsonObject o;
 		try {
 			o = JsonParser.parseString(raw).getAsJsonObject();
@@ -206,8 +203,18 @@ public class PhoneManager {
 		data.names.put(me.toString(), p.getName().getString());
 		switch (a) {
 			case "sync" -> sendState(p);
+			case "set" -> setSetting(p, str(o, "k"), o.get("v"));
+			case "leave" -> leaveGroup(p, str(o, "c"));
+			case "mutec" -> muteContact(p, str(o, "id"));
+			default -> action(p, a, o);
+		}
+	}
+
+	private void action(ServerPlayer p, String a, JsonObject o) {
+		UUID me = p.getUUID();
+		switch (a) {
 			case "msg" -> sendText(p, str(o, "c"), str(o, "t"));
-			case "grp" -> createGroup(p, str(o, "n"), o.has("m") ? o.getAsJsonArray("m") : new JsonArray());
+			case "grp" -> createGroup(p, str(o, "n"), o.has("m") && o.get("m").isJsonArray() ? o.getAsJsonArray("m") : new JsonArray());
 			case "call" -> startCall(p, parse(str(o, "to")), o.has("v") && o.get("v").getAsBoolean());
 			case "accept" -> {
 				Call c = calls.get(me);
@@ -240,7 +247,75 @@ public class PhoneManager {
 		}
 	}
 
-	// ---------- mensagens e grupos ----------
+	/** Repassa um quadro de video para o outro jogador da chamada (validado e limitado a ~10 por segundo). */
+	public void onFrame(ServerPlayer p, byte[] data) {
+		if (server == null || !PhonePayloads.validFrame(data)) return;
+		UUID me = p.getUUID();
+		Call c = calls.get(me);
+		if (c == null || !c.active || !c.video || !c.cam(me)) return;
+		long now = System.currentTimeMillis();
+		Long last = lastFrame.get(me);
+		if (last != null && now - last < 100) return;
+		lastFrame.put(me, now);
+		ServerPlayer o = online(c.other(me));
+		if (o != null) ServerPlayNetworking.send(o, new PhonePayloads.FrameS2C(data));
+	}
+
+	private boolean allow(UUID id) {
+		long[] r = rate.computeIfAbsent(id, k -> new long[2]);
+		if (tick - r[0] >= 20) {
+			r[0] = tick;
+			r[1] = 0;
+		}
+		return ++r[1] <= MAX_ACTIONS_PER_SECOND;
+	}
+
+	// ------------------------------------------------------------ ajustes
+	private Settings settings(UUID id) {
+		Settings s = id == null ? null : data.settings.get(id.toString());
+		return s != null ? s : new Settings();
+	}
+
+	private void setSetting(ServerPlayer p, String k, JsonElement v) {
+		if (v == null || !v.isJsonPrimitive()) return;
+		Settings s = data.settings.computeIfAbsent(p.getUUID().toString(), x -> new Settings());
+		try {
+			switch (k) {
+				case "theme" -> s.theme = clamp(v.getAsInt(), 0, 3);
+				case "wallpaper" -> s.wallpaper = clamp(v.getAsInt(), 0, 3);
+				case "tone" -> {
+					s.tone = clamp(v.getAsInt(), 0, 2);
+					ServerPlayNetworking.send(p, new PhonePayloads.Sfx(0, s.tone));
+				}
+				case "msgSound" -> {
+					s.msgSound = clamp(v.getAsInt(), 0, 2);
+					ServerPlayNetworking.send(p, new PhonePayloads.Sfx(1, s.msgSound));
+				}
+				case "notif" -> s.notif = v.getAsBoolean();
+				case "ring" -> s.ring = v.getAsBoolean();
+				case "dnd" -> s.dnd = v.getAsBoolean();
+				default -> { return; }
+			}
+		} catch (Exception e) {
+			return;
+		}
+		markDirty();
+		sendState(p);
+	}
+
+	private void muteContact(ServerPlayer p, String id) {
+		UUID target = parse(id);
+		if (target == null || target.equals(p.getUUID()) || !data.names.containsKey(id)) return;
+		Settings s = data.settings.computeIfAbsent(p.getUUID().toString(), x -> new Settings());
+		if (!s.muted.remove(id)) {
+			if (s.muted.size() >= 200) return;
+			s.muted.add(id);
+		}
+		markDirty();
+		sendState(p);
+	}
+
+	// ------------------------------------------------------------ mensagens e grupos
 	private void sendText(ServerPlayer p, String convId, String text) {
 		text = text.trim();
 		if (text.isEmpty()) return;
@@ -260,12 +335,34 @@ public class PhoneManager {
 		c.name = name;
 		c.members.add(p.getUUID().toString());
 		for (int i = 0; i < members.size() && i < 30; i++) {
-			String m = members.get(i).getAsString();
+			String m;
+			try {
+				m = members.get(i).getAsString();
+			} catch (Exception e) {
+				continue;
+			}
 			if (data.names.containsKey(m) && !c.members.contains(m)) c.members.add(m);
 		}
 		if (c.members.size() < 2) return;
 		data.convs.add(c);
 		addMsg(c, p.getUUID(), "Grupo criado", 0, null, false);
+	}
+
+	private void leaveGroup(ServerPlayer p, String convId) {
+		for (Conv c : data.convs) {
+			if (c.id.equals(convId) && c.group && c.members.contains(p.getUUID().toString())) {
+				c.members.remove(p.getUUID().toString());
+				if (c.members.isEmpty()) {
+					data.convs.remove(c);
+					markDirty();
+					sendState(p);
+				} else {
+					addMsg(c, p.getUUID(), name(p.getUUID()) + " saiu do grupo", 0, null, false);
+					sendState(p);
+				}
+				return;
+			}
+		}
 	}
 
 	/** Procura a conversa; se for uma DM ainda inexistente, cria. Retorna null se o jogador nao participa. */
@@ -295,39 +392,55 @@ public class PhoneManager {
 		m.text = text;
 		m.frames = frames;
 		m.audio = audio;
+		m.ts = System.currentTimeMillis();
 		c.msgs.add(m);
 		c.total++;
-		while (c.msgs.size() > 100) c.msgs.remove(0);
-		c.last = System.currentTimeMillis();
-		save();
+		while (c.msgs.size() > MAX_MSGS) {
+			Msg old = c.msgs.remove(0);
+			if (old.audio != null && !old.audio.isEmpty()) deleteAudio(old.audio);
+		}
+		c.last = m.ts;
+		markDirty();
 		for (String s : c.members) {
-			ServerPlayer o = online(parse(s));
+			UUID uid = parse(s);
+			ServerPlayer o = online(uid);
 			if (o == null) continue;
-			if (notify && !o.getUUID().equals(from)) {
-				String pre = frames > 0 ? "[audio]" : text;
-				String who = c.group ? name(from) + " em " + c.name : name(from);
-				o.displayClientMessage(Component.literal("Mensagem de " + who + ": " + pre), true);
-				o.playSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.8f, 1.5f);
+			if (notify && !uid.equals(from)) {
+				Settings st = settings(uid);
+				if (st.notif && !st.dnd && !st.muted.contains(from.toString())) {
+					String pre = frames > 0 ? "[audio]" : text;
+					String who = c.group ? name(from) + " em " + c.name : name(from);
+					o.displayClientMessage(Component.literal("Mensagem de " + who + ": " + pre), true);
+					ServerPlayNetworking.send(o, new PhonePayloads.Sfx(1, st.msgSound));
+				}
 			}
 			sendState(o);
 		}
 	}
 
-	// ---------- chamadas ----------
+	// ------------------------------------------------------------ chamadas
 	private void startCall(ServerPlayer p, UUID target, boolean video) {
 		UUID me = p.getUUID();
 		if (target == null || target.equals(me)) return;
 		ServerPlayer t = online(target);
 		if (t == null) {
-			p.displayClientMessage(Component.literal("Contato offline"), true);
+			notice(p, "Contato offline");
 			return;
 		}
 		if (calls.containsKey(me) || calls.containsKey(target)) {
-			p.displayClientMessage(Component.literal("Linha ocupada"), true);
+			notice(p, "Linha ocupada");
 			return;
 		}
-		if (!PhoneVoicePlugin.available()) {
-			p.displayClientMessage(Component.literal("Simple Voice Chat nao esta ativo no servidor"), true);
+		if (!Voice.available()) {
+			notice(p, "Simple Voice Chat nao esta ativo no servidor");
+			return;
+		}
+		if (settings(target).dnd) {
+			log(me, target, video, "out", false, 0);
+			log(target, me, video, "in", false, 0);
+			notice(p, "Contato em modo Nao perturbe");
+			sendState(p);
+			sendState(t);
 			return;
 		}
 		if (recs.containsKey(me)) stopRec(p, false);
@@ -346,10 +459,13 @@ public class PhoneManager {
 		if (c == null) return;
 		calls.remove(c.caller);
 		calls.remove(c.callee);
-		PhoneVoicePlugin.dropChannels(c.caller);
-		PhoneVoicePlugin.dropChannels(c.callee);
+		Voice.dropChannels(c.caller);
+		Voice.dropChannels(c.callee);
+		int dur = c.active ? (int) ((tick - c.activeTick) / 20) : 0;
+		log(c.caller, c.callee, c.video, "out", c.active, dur);
+		log(c.callee, c.caller, c.video, "in", c.active, dur);
 		String kind = c.video ? "Videochamada" : "Chamada de voz";
-		String text = c.active ? "[" + kind + "] " + fmt((int) ((tick - c.activeTick) / 20)) : "[" + kind + " perdida]";
+		String text = c.active ? "[" + kind + "] " + fmt(dur) : "[" + kind + " perdida]";
 		Conv conv = findOrCreate(c.caller, CelularCraft.dmId(c.caller.toString(), c.callee.toString()));
 		if (conv != null) addMsg(conv, c.caller, text, 0, null, false);
 		else {
@@ -358,20 +474,34 @@ public class PhoneManager {
 		}
 	}
 
+	private void log(UUID owner, UUID peer, boolean video, String dir, boolean ok, int dur) {
+		CallLog l = new CallLog();
+		l.peer = peer.toString();
+		l.video = video;
+		l.dir = dir;
+		l.ok = ok;
+		l.dur = dur;
+		l.ts = System.currentTimeMillis();
+		List<CallLog> list = data.history.computeIfAbsent(owner.toString(), k -> new ArrayList<>());
+		list.add(0, l);
+		while (list.size() > 50) list.remove(list.size() - 1);
+		markDirty();
+	}
+
 	private void refresh(Call c) {
 		sendIfOnline(c.caller);
 		sendIfOnline(c.callee);
 	}
 
-	// ---------- audio ----------
+	// ------------------------------------------------------------ audio
 	private void startRec(ServerPlayer p, String convId) {
 		UUID me = p.getUUID();
 		if (calls.containsKey(me)) {
-			p.displayClientMessage(Component.literal("Nao da para gravar durante uma chamada"), true);
+			notice(p, "Nao da para gravar durante uma chamada");
 			return;
 		}
-		if (!PhoneVoicePlugin.available()) {
-			p.displayClientMessage(Component.literal("Simple Voice Chat nao esta ativo no servidor"), true);
+		if (!Voice.available()) {
+			notice(p, "Simple Voice Chat nao esta ativo no servidor");
 			return;
 		}
 		if (findOrCreate(me, convId) == null) return;
@@ -406,6 +536,14 @@ public class PhoneManager {
 		sendState(p);
 	}
 
+	private void deleteAudio(String id) {
+		if (!id.matches("[a-f0-9\\-]{36}") || dir == null) return;
+		try {
+			Files.deleteIfExists(dir.resolve("audio").resolve(id + ".bin"));
+		} catch (Exception ignored) {
+		}
+	}
+
 	private void playAudio(ServerPlayer p, String audioId) {
 		if (!audioId.matches("[a-f0-9\\-]{36}")) return;
 		boolean allowed = false;
@@ -423,15 +561,15 @@ public class PhoneManager {
 				frames.add(b);
 			}
 		} catch (Exception e) {
-			p.displayClientMessage(Component.literal("Audio nao encontrado"), true);
+			notice(p, "Audio nao encontrado");
 			return;
 		}
-		if (!PhoneVoicePlugin.play(p, frames)) {
-			p.displayClientMessage(Component.literal("Voce precisa do Simple Voice Chat conectado para ouvir"), true);
+		if (!Voice.play(p, frames)) {
+			notice(p, "Voce precisa do Simple Voice Chat conectado para ouvir");
 		}
 	}
 
-	// ---------- estado enviado ao cliente ----------
+	// ------------------------------------------------------------ estado enviado ao cliente
 	private void sendIfOnline(UUID id) {
 		ServerPlayer p = online(id);
 		if (p != null) sendState(p);
@@ -443,13 +581,30 @@ public class PhoneManager {
 		JsonObject root = new JsonObject();
 		root.addProperty("me", me.toString());
 
+		Settings s = settings(me);
+		JsonObject sj = new JsonObject();
+		sj.addProperty("theme", s.theme);
+		sj.addProperty("wallpaper", s.wallpaper);
+		sj.addProperty("tone", s.tone);
+		sj.addProperty("msgSound", s.msgSound);
+		sj.addProperty("notif", s.notif);
+		sj.addProperty("ring", s.ring);
+		sj.addProperty("dnd", s.dnd);
+		JsonArray muted = new JsonArray();
+		for (String m : s.muted) muted.add(m);
+		sj.add("muted", muted);
+		root.add("settings", sj);
+
 		JsonArray contacts = new JsonArray();
 		for (Map.Entry<String, String> e : data.names.entrySet()) {
 			if (e.getKey().equals(me.toString())) continue;
 			JsonObject c = new JsonObject();
 			c.addProperty("id", e.getKey());
 			c.addProperty("name", e.getValue());
-			c.addProperty("on", online(parse(e.getKey())) != null);
+			UUID cid = parse(e.getKey());
+			c.addProperty("on", online(cid) != null);
+			c.addProperty("busy", cid != null && calls.containsKey(cid));
+			c.addProperty("dnd", settings(cid).dnd);
 			contacts.add(c);
 		}
 		root.add("contacts", contacts);
@@ -467,7 +622,7 @@ public class PhoneManager {
 			if (!c.group) {
 				for (String m : c.members) if (!m.equals(me.toString())) title = data.names.getOrDefault(m, "?");
 			}
-			j.addProperty("name", title);
+			j.addProperty("name", title == null ? "?" : title);
 			j.addProperty("n", Math.max(c.total, c.msgs.size()));
 			JsonArray msgs = new JsonArray();
 			int from = Math.max(0, c.msgs.size() - STATE_MSGS);
@@ -479,12 +634,31 @@ public class PhoneManager {
 				mj.addProperty("t", m.text == null ? "" : m.text);
 				mj.addProperty("a", m.frames);
 				mj.addProperty("id", m.audio == null ? "" : m.audio);
+				mj.addProperty("ts", m.ts);
 				msgs.add(mj);
 			}
 			j.add("msgs", msgs);
 			convs.add(j);
 		}
 		root.add("convs", convs);
+
+		JsonArray hist = new JsonArray();
+		List<CallLog> logs = data.history.get(me.toString());
+		if (logs != null) {
+			for (int i = 0; i < logs.size() && i < STATE_HIST; i++) {
+				CallLog l = logs.get(i);
+				JsonObject j = new JsonObject();
+				j.addProperty("peer", l.peer);
+				j.addProperty("name", data.names.getOrDefault(l.peer, "?"));
+				j.addProperty("video", l.video);
+				j.addProperty("dir", l.dir);
+				j.addProperty("ok", l.ok);
+				j.addProperty("dur", l.dur);
+				j.addProperty("ts", l.ts);
+				hist.add(j);
+			}
+		}
+		root.add("hist", hist);
 
 		Call c = calls.get(me);
 		if (c != null) {
@@ -506,13 +680,21 @@ public class PhoneManager {
 		ServerPlayNetworking.send(p, new PhonePayloads.S2C(root.toString()));
 	}
 
-	// ---------- utilitarios ----------
+	// ------------------------------------------------------------ utilitarios
+	private void notice(ServerPlayer p, String text) {
+		p.displayClientMessage(Component.literal(text), true);
+	}
+
 	private ServerPlayer online(UUID id) {
 		return id == null || server == null ? null : server.getPlayerList().getPlayer(id);
 	}
 
 	private String name(UUID id) {
 		return data.names.getOrDefault(id.toString(), "?");
+	}
+
+	private static int clamp(int v, int lo, int hi) {
+		return Math.max(lo, Math.min(hi, v));
 	}
 
 	private static UUID parse(String s) {
@@ -524,7 +706,7 @@ public class PhoneManager {
 	}
 
 	private static String str(JsonObject o, String k) {
-		return o.has(k) && !o.get(k).isJsonNull() ? o.get(k).getAsString() : "";
+		return o.has(k) && o.get(k).isJsonPrimitive() ? o.get(k).getAsString() : "";
 	}
 
 	private static String fmt(int sec) {

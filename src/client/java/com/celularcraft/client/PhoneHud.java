@@ -1,0 +1,65 @@
+package com.celularcraft.client;
+
+import com.celularcraft.CelularCraft;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+
+/**
+ * Celular "na mao": enquanto estiver sacado, a tela dele e desenhada no canto inferior esquerdo e o jogador
+ * continua andando, correndo e olhando ao redor. O mesmo objeto vira a tela interativa quando o jogador a abre.
+ */
+public final class PhoneHud {
+	private PhoneHud() {}
+
+	private static PhoneScreen screen;
+
+	public static void register() {
+		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, CelularCraft.id("phone_hud"), PhoneHud::render);
+	}
+
+	public static PhoneScreen instance() {
+		if (screen == null) screen = new PhoneScreen();
+		return screen;
+	}
+
+	public static void reset() {
+		screen = null;
+		out = false;
+	}
+
+	/** Reconstroi o HUD quando chega um novo estado. */
+	public static void refresh() {
+		if (screen != null) screen.onState();
+	}
+
+	/** Celular "na mao" (visivel no HUD). Alterna com a tecla de guardar/mostrar. */
+	public static boolean out = false;
+	private static float progress = 0f;   // 0 = guardado, 1 = na mao
+	private static long lastNs = 0;
+
+	/** Pula a animacao (usado ao abrir a tela interativa). */
+	public static void snap() {
+		progress = 1f;
+	}
+
+	private static void render(GuiGraphics g, DeltaTracker delta) {
+		Minecraft mc = Minecraft.getInstance();
+		PhoneVideo.tick(mc);   // captura da camera: o mundo ja foi desenhado, a interface ainda nao
+		long now = System.nanoTime();
+		float dt = lastNs == 0 ? 0f : Math.min(0.1f, (now - lastNs) / 1_000_000_000f);
+		lastNs = now;
+		float target = out ? 1f : 0f;
+		float step = dt * 4f;   // ~0,25 s
+		progress = progress < target ? Math.min(target, progress + step) : Math.max(target, progress - step);
+		if (mc.player == null || mc.screen != null || mc.options.hideGui || progress <= 0f) return;
+		int w = mc.getWindow().getGuiScaledWidth();
+		int h = mc.getWindow().getGuiScaledHeight();
+		PhoneScreen s = instance();
+		if (s.width != w || s.height != h) s.init(mc, w, h);
+		float inv = 1f - progress;
+		s.renderHud(g, 1f - inv * inv * inv);
+	}
+}

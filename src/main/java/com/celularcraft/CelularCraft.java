@@ -27,9 +27,15 @@ public class CelularCraft implements ModInitializer {
 	public void onInitialize() {
 		PayloadTypeRegistry.playC2S().register(PhonePayloads.C2S.TYPE, PhonePayloads.C2S.CODEC);
 		PayloadTypeRegistry.playS2C().register(PhonePayloads.S2C.TYPE, PhonePayloads.S2C.CODEC);
+		PayloadTypeRegistry.playS2C().register(PhonePayloads.Sfx.TYPE, PhonePayloads.Sfx.CODEC);
+		PayloadTypeRegistry.playC2S().register(PhonePayloads.FrameC2S.TYPE, PhonePayloads.FrameC2S.CODEC);
+		PayloadTypeRegistry.playS2C().register(PhonePayloads.FrameS2C.TYPE, PhonePayloads.FrameS2C.CODEC);
 
 		ServerPlayNetworking.registerGlobalReceiver(PhonePayloads.C2S.TYPE,
 			(payload, context) -> PhoneManager.I.handle(context.player(), payload.json()));
+
+		ServerPlayNetworking.registerGlobalReceiver(PhonePayloads.FrameC2S.TYPE,
+			(payload, context) -> PhoneManager.I.onFrame(context.player(), payload.data()));
 
 		ServerLifecycleEvents.SERVER_STARTED.register(PhoneManager.I::onServerStart);
 		ServerLifecycleEvents.SERVER_STOPPING.register(PhoneManager.I::onServerStop);
