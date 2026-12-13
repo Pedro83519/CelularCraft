@@ -21,6 +21,23 @@ Celular no Minecraft para usar em **qualquer servidor**: nao e um item, nao prec
 Tudo funciona: mensagens em tempo real, grupos, chamadas de voz, videochamada (camera virtual com a skin, nao e video real),
 audios, historico de chamadas e ajustes salvos no mundo (`<mundo>/celularcraft/`).
 
+## Novidades (QOL)
+- Tema padrao claro no estilo de apps de mensagens: fundo branco, balao azul enviado, cinza recebido, avatar e nome centralizados.
+- Silenciar contatos (sino no topo da conversa): sem som nem aviso de mensagem ou toque, mas a mensagem continua chegando.
+- Contatos mostram Online / Em chamada / Nao perturbe (servidores com o mod).
+- Busca de conversas por nome ou pelo texto das mensagens.
+- Celular na mao com animacao de sacar/guardar e leve inclinacao; a tela so e reconstruida quando o estado muda.
+
+## Videochamada com imagem ao vivo (servidores com o mod)
+- Nenhum mod extra alem do Simple Voice Chat (audio). Os dois jogadores e o servidor precisam ter o CelularCraft.
+- A camera comeca **desligada**. Ao liga-la, o mod envia ~4 quadros por segundo da imagem do seu mundo (sem HUD nem celular),
+  pequenos (96 px de largura, PNG). Aparece "AO VIVO: sua tela" enquanto estiver enviando. Nada e gravado nem salvo.
+- Para o outro jogador ver voce, fique perto dele ou use a camera de terceira pessoa de frente (F5).
+- Com F1 (HUD escondido) a captura pausa. Se a captura nao funcionar na sua versao, a tela avisa "Captura indisponivel".
+
+## Limites conhecidos
+- O celular e desenhado na tela (HUD), nao e um modelo 3D na mao; so voce o ve.
+
 ## Apps
 Mensagens, Chamadas, Contatos, Grupos, Aparencia (4 temas, 4 papeis de parede), Configuracoes (notificacoes, Nao perturbe, toques).
 
