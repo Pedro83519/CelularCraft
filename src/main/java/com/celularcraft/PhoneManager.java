@@ -26,6 +26,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -69,10 +70,24 @@ public class PhoneManager {
 	private final Map<UUID, Rec> recs = new ConcurrentHashMap<>();
 	private final Map<UUID, long[]> rate = new HashMap<>();
 	private final Map<UUID, Long> lastFrame = new ConcurrentHashMap<>();
+	/** Jogadores que ja enviaram um pacote do CelularCraft (prova de que o cliente tem o mod). */
+	private final Set<UUID> modded = ConcurrentHashMap.newKeySet();
+	/** Jogadores cujo suporte ao mod ja foi comunicado aos demais (evita reenviar o estado a cada sync). */
+	private final Set<UUID> announced = ConcurrentHashMap.newKeySet();
 
 	// ------------------------------------------------------------ ciclo de vida
 	public void onServerStart(MinecraftServer s) {
 		server = s;
+		// Sempre comeca limpo: o singleton sobrevive entre mundos no singleplayer, e dados do mundo anterior
+		// vazavam para o novo (e eram salvos nele).
+		data = new PhoneData.Data();
+		calls.clear();
+		recs.clear();
+		rate.clear();
+		lastFrame.clear();
+		modded.clear();
+		announced.clear();
+		dirty = false;
 		dir = s.getWorldPath(LevelResource.ROOT).resolve("celularcraft");
 		try {
 			Files.createDirectories(dir.resolve("audio"));
@@ -91,7 +106,40 @@ public class PhoneManager {
 		calls.clear();
 		recs.clear();
 		rate.clear();
+		lastFrame.clear();
+		modded.clear();
+		announced.clear();
+		data = new PhoneData.Data();
+		dir = null;
 		server = null;
+	}
+
+	// ------------------------------------------------------------ quem tem o mod
+	/**
+	 * O cliente tem o CelularCraft? Vale o que ele declarou na conexao OU o fato de ja ter enviado um pacote nosso
+	 * (o registro do canal pode chegar um pouco depois do JOIN). Quem nao tem recebe so avisos de barra de acao.
+	 */
+	private boolean hasMod(ServerPlayer p) {
+		return p != null && (modded.contains(p.getUUID()) || ServerPlayNetworking.canSend(p, PhonePayloads.S2C.TYPE));
+	}
+
+	/**
+	 * Chamado quando chega um pacote do jogador (prova de que ele tem o CelularCraft). Na PRIMEIRA vez que o suporte dele
+	 * e reconhecido, atualiza o estado dos outros jogadores com o mod: assim o contato dele passa a aparecer como
+	 * compativel (flag "mod"), disponivel para chamadas e com os botoes de ligar/video. Depois disso nao faz nada.
+	 * Cobre o caso em que o registro do canal chegou depois do JOIN e o broadcast do JOIN o marcou como "sem mod".
+	 */
+	private void markModded(ServerPlayer p) {
+		UUID id = p.getUUID();
+		modded.add(id);
+		if (server == null || !announced.add(id)) return;
+		for (ServerPlayer o : server.getPlayerList().getPlayers()) {
+			if (!o.getUUID().equals(id)) sendState(o);   // sendState ignora quem nao tem o mod
+		}
+	}
+
+	private void sfx(ServerPlayer p, int kind, int variant) {
+		if (hasMod(p)) ServerPlayNetworking.send(p, new PhonePayloads.Sfx(kind, variant));
 	}
 
 	private void markDirty() {
@@ -112,6 +160,7 @@ public class PhoneManager {
 		data.names.put(p.getUUID().toString(), p.getName().getString());
 		markDirty();
 		for (ServerPlayer o : server.getPlayerList().getPlayers()) sendState(o);
+		if (hasMod(p)) announced.add(p.getUUID());   // os demais ja receberam mod=true neste broadcast
 	}
 
 	public void onLeave(ServerPlayer p) {
@@ -121,6 +170,9 @@ public class PhoneManager {
 		lastFrame.remove(id);
 		Voice.stop(id);
 		if (calls.containsKey(id)) endCall(id);
+		Voice.dropChannels(id);
+		modded.remove(id);
+		announced.remove(id);
 		if (server != null) {
 			for (ServerPlayer o : server.getPlayerList().getPlayers()) {
 				if (!o.getUUID().equals(id)) sendState(o);
@@ -147,7 +199,7 @@ public class PhoneManager {
 					if (callee != null) {
 						Settings s = settings(c.callee);
 						boolean quiet = s.muted.contains(c.caller.toString());
-						if (s.ring && !quiet) ServerPlayNetworking.send(callee, new PhonePayloads.Sfx(0, s.tone));
+						if (s.ring && !quiet) sfx(callee, 0, s.tone);
 						if (s.notif && !quiet) callee.displayClientMessage(Component.literal("Chamada de " + name(c.caller) + " - abra o celular"), true);
 					}
 					if (caller != null) caller.displayClientMessage(Component.literal("Chamando " + name(c.callee) + "..."), true);
@@ -192,6 +244,7 @@ public class PhoneManager {
 	// ------------------------------------------------------------ comandos do cliente (validados)
 	public void handle(ServerPlayer p, String raw) {
 		if (server == null || raw.length() > 2000 || !allow(p.getUUID())) return;
+		markModded(p);
 		JsonObject o;
 		try {
 			o = JsonParser.parseString(raw).getAsJsonObject();
@@ -219,6 +272,10 @@ public class PhoneManager {
 			case "accept" -> {
 				Call c = calls.get(me);
 				if (c != null && !c.active && c.callee.equals(me)) {
+					if (!Voice.connected(me)) {
+						notice(p, "Conecte-se ao Simple Voice Chat para atender (sem ele a chamada fica muda)");
+						return;
+					}
 					c.active = true;
 					c.activeTick = tick;
 					refresh(c);
@@ -251,6 +308,7 @@ public class PhoneManager {
 	public void onFrame(ServerPlayer p, byte[] data) {
 		if (server == null || !PhonePayloads.validFrame(data)) return;
 		UUID me = p.getUUID();
+		markModded(p);
 		Call c = calls.get(me);
 		if (c == null || !c.active || !c.video || !c.cam(me)) return;
 		long now = System.currentTimeMillis();
@@ -258,7 +316,7 @@ public class PhoneManager {
 		if (last != null && now - last < 100) return;
 		lastFrame.put(me, now);
 		ServerPlayer o = online(c.other(me));
-		if (o != null) ServerPlayNetworking.send(o, new PhonePayloads.FrameS2C(data));
+		if (o != null && hasMod(o)) ServerPlayNetworking.send(o, new PhonePayloads.FrameS2C(data));
 	}
 
 	private boolean allow(UUID id) {
@@ -285,11 +343,11 @@ public class PhoneManager {
 				case "wallpaper" -> s.wallpaper = clamp(v.getAsInt(), 0, 3);
 				case "tone" -> {
 					s.tone = clamp(v.getAsInt(), 0, 2);
-					ServerPlayNetworking.send(p, new PhonePayloads.Sfx(0, s.tone));
+					sfx(p, 0, s.tone);
 				}
 				case "msgSound" -> {
 					s.msgSound = clamp(v.getAsInt(), 0, 2);
-					ServerPlayNetworking.send(p, new PhonePayloads.Sfx(1, s.msgSound));
+					sfx(p, 1, s.msgSound);
 				}
 				case "notif" -> s.notif = v.getAsBoolean();
 				case "ring" -> s.ring = v.getAsBoolean();
@@ -411,7 +469,7 @@ public class PhoneManager {
 					String pre = frames > 0 ? "[audio]" : text;
 					String who = c.group ? name(from) + " em " + c.name : name(from);
 					o.displayClientMessage(Component.literal("Mensagem de " + who + ": " + pre), true);
-					ServerPlayNetworking.send(o, new PhonePayloads.Sfx(1, st.msgSound));
+					sfx(o, 1, st.msgSound);
 				}
 			}
 			sendState(o);
@@ -431,8 +489,21 @@ public class PhoneManager {
 			notice(p, "Linha ocupada");
 			return;
 		}
+		if (!hasMod(t)) {
+			notice(p, name(target) + " nao tem o CelularCraft instalado");
+			return;
+		}
 		if (!Voice.available()) {
 			notice(p, "Simple Voice Chat nao esta ativo no servidor");
+			return;
+		}
+		// Sem conexao de voz dos dois lados a chamada "completa" mas fica muda: avisa antes de tocar.
+		if (!Voice.connected(me)) {
+			notice(p, "Voce nao esta conectado ao Simple Voice Chat (instale o mod e conecte-se ao servidor de voz)");
+			return;
+		}
+		if (!Voice.connected(target)) {
+			notice(p, name(target) + " nao esta conectado ao Simple Voice Chat");
 			return;
 		}
 		if (settings(target).dnd) {
@@ -576,7 +647,7 @@ public class PhoneManager {
 	}
 
 	public void sendState(ServerPlayer p) {
-		if (server == null) return;
+		if (server == null || !hasMod(p)) return;
 		UUID me = p.getUUID();
 		JsonObject root = new JsonObject();
 		root.addProperty("me", me.toString());
@@ -602,7 +673,9 @@ public class PhoneManager {
 			c.addProperty("id", e.getKey());
 			c.addProperty("name", e.getValue());
 			UUID cid = parse(e.getKey());
-			c.addProperty("on", online(cid) != null);
+			ServerPlayer cp = online(cid);
+			c.addProperty("on", cp != null);
+			c.addProperty("mod", cp == null || hasMod(cp));
 			c.addProperty("busy", cid != null && calls.containsKey(cid));
 			c.addProperty("dnd", settings(cid).dnd);
 			contacts.add(c);

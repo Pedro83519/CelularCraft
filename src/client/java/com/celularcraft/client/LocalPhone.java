@@ -2,12 +2,10 @@ package com.celularcraft.client;
 
 import com.celularcraft.CelularCraft;
 import com.celularcraft.PhoneData;
-import com.celularcraft.PhonePayloads;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -18,6 +16,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -33,6 +32,7 @@ public final class LocalPhone {
 	private static class Srv {
 		List<String> names = new ArrayList<>();
 		List<PhoneData.Conv> convs = new ArrayList<>();
+		PhoneData.Settings settings;   // ajustes deste servidor (null em arquivos antigos: herda os globais)
 	}
 
 	private static class Store {
@@ -44,8 +44,16 @@ public final class LocalPhone {
 	private static Srv srv;
 	private static long lastSend;
 
+	/** Modo LOCAL ativo? Decidido por {@link ServerSupport} (nao por um canSend() solto no momento da acao). */
 	public static boolean active() {
-		return Minecraft.getInstance().getConnection() != null && !ClientPlayNetworking.canSend(PhonePayloads.C2S.TYPE);
+		return Minecraft.getInstance().getConnection() != null && ServerSupport.local();
+	}
+
+	/** Chamado quando o servidor foi identificado como sem CelularCraft: carrega os dados deste servidor e monta o estado. */
+	public static void activate(Minecraft mc) {
+		if (mc.player == null) return;
+		load(mc);
+		push(mc);
 	}
 
 	public static void reset() {
@@ -66,8 +74,41 @@ public final class LocalPhone {
 			CelularCraft.LOGGER.error("Erro ao carregar dados locais", e);
 		}
 		if (store == null) store = new Store();
-		String key = mc.getCurrentServer() != null ? mc.getCurrentServer().ip : "local";
-		srv = store.servers.computeIfAbsent(key, k -> new Srv());
+		if (store.servers == null) store.servers = new HashMap<>();
+		String raw = mc.getCurrentServer() != null ? mc.getCurrentServer().ip : "local";
+		String key = normalizeKey(raw);
+		Srv found = store.servers.get(key);
+		if (found == null && !raw.equals(key)) {   // migra dados salvos com a chave antiga (sem normalizar)
+			found = store.servers.remove(raw);
+			if (found != null) store.servers.put(key, found);
+		}
+		if (found == null) {
+			found = new Srv();
+			store.servers.put(key, found);
+		}
+		if (found.names == null) found.names = new ArrayList<>();
+		if (found.convs == null) found.convs = new ArrayList<>();
+		srv = found;
+	}
+
+	/**
+	 * Mesmo servidor digitado de formas diferentes (maiusculas, ponto final, porta padrao) usa a mesma chave; antes cada
+	 * variacao criava um conjunto novo de conversas e ajustes, e os dados pareciam "sumir".
+	 */
+	static String normalizeKey(String ip) {
+		String k = ip == null ? "" : ip.trim().toLowerCase(Locale.ROOT);
+		if (k.endsWith(":25565")) k = k.substring(0, k.length() - 6);
+		while (k.endsWith(".")) k = k.substring(0, k.length() - 1);
+		return k.isEmpty() ? "local" : k;
+	}
+
+	/** Ajustes do servidor atual (a primeira vez herda os ajustes globais do formato antigo). */
+	private static PhoneData.Settings settings() {
+		if (srv.settings == null) {
+			PhoneData.Settings base = store.settings != null ? store.settings : new PhoneData.Settings();
+			srv.settings = GSON.fromJson(GSON.toJson(base), PhoneData.Settings.class);
+		}
+		return srv.settings;
 	}
 
 	private static void save() {
@@ -94,7 +135,7 @@ public final class LocalPhone {
 			case "mutec" -> muteContact(o.has("id") ? o.get("id").getAsString() : "");
 			case "msg" -> sendMsg(mc, o.has("c") ? o.get("c").getAsString() : "", o.has("t") ? o.get("t").getAsString() : "");
 			default -> {
-				mc.player.displayClientMessage(Component.literal("Disponivel so em servidores com o CelularCraft"), true);
+				ServerSupport.notice("Chamadas, grupos e audios exigem o CelularCraft instalado no servidor");
 				return;
 			}
 		}
@@ -107,7 +148,7 @@ public final class LocalPhone {
 
 	private static void setSetting(String k, JsonElement v) {
 		if (v == null || !v.isJsonPrimitive()) return;
-		PhoneData.Settings s = store.settings;
+		PhoneData.Settings s = settings();
 		try {
 			switch (k) {
 				case "theme" -> s.theme = clamp(v.getAsInt(), 0, 3);
@@ -133,7 +174,8 @@ public final class LocalPhone {
 
 	private static void muteContact(String id) {
 		if (id.isBlank() || id.length() > 32) return;
-		if (!store.settings.muted.remove(id)) store.settings.muted.add(id);
+		PhoneData.Settings st = settings();
+		if (!st.muted.remove(id)) st.muted.add(id);
 		save();
 	}
 
@@ -189,7 +231,7 @@ public final class LocalPhone {
 			String body = text(args[1]);
 			if (from.isBlank()) return false;
 			addMsg(conv(me(mc), from), from, body);
-			PhoneData.Settings s = store.settings;
+			PhoneData.Settings s = settings();
 			if (s.notif && !s.dnd && !s.muted.contains(from)) {
 				mc.player.displayClientMessage(Component.literal("Mensagem de " + from + ": " + body), true);
 				CelularCraftClient.playSfx(1, s.msgSound);
@@ -219,7 +261,7 @@ public final class LocalPhone {
 		root.addProperty("phone", true);
 		root.addProperty("local", true);
 
-		PhoneData.Settings s = store.settings;
+		PhoneData.Settings s = settings();
 		JsonObject sj = new JsonObject();
 		sj.addProperty("theme", s.theme);
 		sj.addProperty("wallpaper", s.wallpaper);

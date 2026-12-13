@@ -16,6 +16,11 @@ public final class Voice {
 		return LOADED && PhoneVoicePlugin.available();
 	}
 
+	/** O jogador esta conectado ao Simple Voice Chat (mod no cliente + conexao de voz estabelecida)? */
+	public static boolean connected(UUID player) {
+		return LOADED && PhoneVoicePlugin.connected(player);
+	}
+
 	public static void forward(UUID from, ServerPlayer to, byte[] opus) {
 		if (LOADED) PhoneVoicePlugin.forward(from, to, opus);
 	}

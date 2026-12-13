@@ -58,6 +58,8 @@ public class PhoneScreen extends Screen {
 	private Theme t = Theme.get(0);
 	/** true depois do primeiro init(): no 1.21.11 `minecraft` nunca e null, entao este flag substitui essa checagem. */
 	private boolean built = false;
+	/** Havia chamada no ultimo estado visto (para detectar o inicio de uma chamada). */
+	private boolean hadCall = false;
 
 	public PhoneScreen() {
 		super(Component.literal("Celular"));
@@ -74,8 +76,23 @@ public class PhoneScreen extends Screen {
 	private static void send(String action, JsonObject extra) {
 		JsonObject o = extra == null ? new JsonObject() : extra;
 		o.addProperty("a", action);
-		if (ClientPlayNetworking.canSend(PhonePayloads.C2S.TYPE)) ClientPlayNetworking.send(new PhonePayloads.C2S(o.toString()));
-		else LocalPhone.handle(o); // servidor sem o mod
+		// O modo vem de ServerSupport (handshake no JOIN), nunca de um canSend() isolado: uma conexao ainda iniciando
+		// nao pode ser confundida com servidor sem o mod.
+		switch (ServerSupport.status()) {
+			case SUPPORTED -> {
+				if (ClientPlayNetworking.canSend(PhonePayloads.C2S.TYPE)) ClientPlayNetworking.send(new PhonePayloads.C2S(o.toString()));
+				else ServerSupport.notice("Sem comunicacao com o CelularCraft do servidor");
+			}
+			case UNSUPPORTED -> LocalPhone.handle(o);   // servidor sem o mod: so mensagens por /msg
+			case CONNECTING -> {
+				if (!action.equals("sync")) ServerSupport.notice("Conectando ao servidor... tente de novo em instantes");
+			}
+			case FAILED -> {
+				ServerSupport.retryNow();
+				if (!action.equals("sync")) ServerSupport.notice("O servidor nao respondeu ao CelularCraft. Tentando reconectar...");
+			}
+			default -> { }
+		}
 	}
 
 	private static void set(String key, int value) {
@@ -99,9 +116,20 @@ public class PhoneScreen extends Screen {
 
 	public void onState() {
 		if (!built) return; // ainda nao inicializada (HUD): init(w, h) ainda nao rodou
-		if (ClientState.call() == null && page == Page.CALL) page = Page.HOME;
-		if (ClientState.ringingIn()) page = Page.CALL;
+		syncCallPage();
 		rebuildWidgets();
+	}
+
+	/**
+	 * A tela de chamada aparece sozinha quando uma chamada comeca (quem liga ve "Chamando...", quem recebe ve Atender /
+	 * Recusar) e some quando ela termina. Antes so a chamada recebida com a tela ja aberta trocava de pagina: quem ligava
+	 * ficava na conversa sem ver a chamada, e quem recebia com o celular guardado via a tela inicial sem os botoes.
+	 */
+	private void syncCallPage() {
+		boolean has = ClientState.call() != null;
+		if (!has && page == Page.CALL) page = Page.HOME;
+		else if (has && (!hadCall || ClientState.ringingIn())) page = Page.CALL;
+		hadCall = has;
 	}
 
 	// ====================================================================== infraestrutura
@@ -227,8 +255,8 @@ public class PhoneScreen extends Screen {
 		y0 = py + 42;
 		y1 = py + ph - 16;
 
+		syncCallPage();
 		JsonObject call = ClientState.call();
-		if (call == null && page == Page.CALL) page = Page.HOME;
 		chrome();
 		switch (page) {
 			case HOME -> homePage(call);
@@ -363,7 +391,13 @@ public class PhoneScreen extends Screen {
 			textC(names[i], tx + size / 2, tyy + size + 4, WHITE);
 			badge(tx + size - 2, tyy + 2, badges[i]);
 		}
-		if (local) text("Modo local: so mensagens", cx0, y1 - 8, 0xAAFFFFFF);
+		String banner = switch (ServerSupport.status()) {
+			case UNSUPPORTED -> "Sem CelularCraft no servidor: so /msg";
+			case CONNECTING -> "Conectando ao servidor...";
+			case FAILED -> "Servidor sem resposta (tentando)";
+			default -> null;
+		};
+		if (banner != null) text(clip(banner, cw), cx0, y1 - 8, 0xAAFFFFFF);
 		if (call != null) {
 			int by = y1 - 18;
 			String label = "Em chamada: " + clip(str(call, "name"), 70);
@@ -634,15 +668,16 @@ public class PhoneScreen extends Screen {
 			boolean on = c.get("on").getAsBoolean();
 			boolean busy = c.has("busy") && c.get("busy").getAsBoolean();
 			boolean dnd = c.has("dnd") && c.get("dnd").getAsBoolean();
+			boolean mod = !c.has("mod") || c.get("mod").getAsBoolean();   // false: online mas sem o CelularCraft
 			int ry = top + i * rowH;
 			avatar(id, name, cx0 + 12, ry + 12, 10);
 			if (on) circle(cx0 + 20, ry + 20, 3, busy ? 0xFFFF9F0A : GREEN);
 			text(clip(name, cw - 90), cx0 + 28, ry + 3, t.text());
-			String status = !on ? "Offline" : busy ? "Em chamada" : dnd ? "Nao perturbe" : "Online";
-			text(status, cx0 + 28, ry + 14, !on ? t.sub() : busy ? 0xFFFF9F0A : dnd ? RED : GREEN);
+			String status = !on ? "Offline" : !mod ? "Sem CelularCraft" : busy ? "Em chamada" : dnd ? "Nao perturbe" : "Online";
+			text(status, cx0 + 28, ry + 14, !on ? t.sub() : !mod ? t.sub() : busy ? 0xFFFF9F0A : dnd ? RED : GREEN);
 			if (ClientState.muted(id)) icon("bell_off", cx0 + 28 + font.width(clip(name, cw - 90)) + 3, ry + 2, 9, t.light());
 			iconBtn("message", cx1 - 54, ry + 12, 16, t.surface2(), t.light(), () -> openChat(CelularCraft.dmId(ClientState.me(), id), name));
-			if (on && !busy && !dnd && !ClientState.isLocal()) {
+			if (on && mod && !busy && !dnd && !ClientState.isLocal()) {
 				iconBtn("phone", cx1 - 36, ry + 12, 16, GREEN, false, () -> startCall(id, false));
 				iconBtn("video", cx1 - 18, ry + 12, 16, t.accent(), false, () -> startCall(id, true));
 			}

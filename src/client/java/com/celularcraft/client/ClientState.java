@@ -66,9 +66,9 @@ public final class ClientState {
 		lastRecConv = "";
 	}
 
-	/** true quando o servidor nao tem o mod (mensagens locais por /msg). */
+	/** true quando o servidor nao tem o mod (mensagens locais por /msg). Decidido por {@link ServerSupport}. */
 	public static boolean isLocal() {
-		return state.has("local");
+		return ServerSupport.local();
 	}
 
 	public static JsonObject call() {

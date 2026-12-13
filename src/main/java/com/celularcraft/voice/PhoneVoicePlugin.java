@@ -60,6 +60,11 @@ public class PhoneVoicePlugin implements VoicechatPlugin {
 		return api != null;
 	}
 
+	public static boolean connected(UUID player) {
+		VoicechatServerApi a = api;
+		return a != null && a.getConnectionOf(player) != null;
+	}
+
 	/** Reenvia um pacote de voz de "from" diretamente para "to" (sem distancia). */
 	public static void forward(UUID from, ServerPlayer to, byte[] opus) {
 		VoicechatServerApi a = api;

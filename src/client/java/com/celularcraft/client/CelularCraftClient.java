@@ -60,8 +60,13 @@ public class CelularCraftClient implements ClientModInitializer {
 
 		PhoneHud.register();
 
+		// inicia a deteccao de suporte do servidor (CONNECTING) assim que o cliente entra no mundo
+		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> ServerSupport.onJoin());
+
 		ClientPlayNetworking.registerGlobalReceiver(PhonePayloads.S2C.TYPE, (payload, context) -> {
 			Minecraft mc = context.client();
+			// o servidor respondeu: ele tem o CelularCraft (vale mesmo que o estado seja identico ao anterior)
+			ServerSupport.onServerState();
 			if (!ClientState.set(payload.json())) return;
 			if (mc.screen instanceof PhoneScreen ps) ps.onState();
 			else if (mc.screen == null && ClientState.ringingIn()) mc.setScreen(PhoneHud.instance());
@@ -76,6 +81,7 @@ public class CelularCraftClient implements ClientModInitializer {
 		ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> overlay || !LocalPhone.onGameMessage(message));
 
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			ServerSupport.onDisconnect();
 			ClientState.reset();
 			LocalPhone.reset();
 			PhoneHud.reset();
@@ -83,6 +89,7 @@ public class CelularCraftClient implements ClientModInitializer {
 		});
 
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			ServerSupport.tick(mc);
 			while (openKey.consumeClick()) {
 				if (mc.player != null && mc.screen == null) PhoneScreen.open(mc);
 			}

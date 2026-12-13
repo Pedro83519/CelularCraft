@@ -35,7 +35,25 @@ audios, historico de chamadas e ajustes salvos no mundo (`<mundo>/celularcraft/`
 - Para o outro jogador ver voce, fique perto dele ou use a camera de terceira pessoa de frente (F5).
 - Com F1 (HUD escondido) a captura pausa. Se a captura nao funcionar na sua versao, a tela avisa "Captura indisponivel".
 
+## Como o mod decide o modo (cliente)
+Ao entrar no servidor o cliente passa por estas fases (`ServerSupport`), em vez de decidir a cada clique:
+- **Conectando**: acabou de entrar; pede o estado ao servidor. Nada e tratado como "sem mod" nesta fase.
+- **Servidor com CelularCraft**: o servidor respondeu. Modo completo.
+- **Sem CelularCraft** (modo LOCAL): o servidor nao declarou o canal do mod em ~3 s. So mensagens por `/msg`.
+- **Sem resposta**: o canal existe mas o servidor nao respondeu em ~5 s. O cliente avisa e tenta de novo sozinho.
+A tela inicial mostra uma linha de status quando nao esta no modo completo.
+
+## Instalacao
+**Cliente** (cada jogador): Minecraft 1.21.11 + Fabric Loader 0.20.1+ + Fabric API + este `.jar` em `mods/`.
+Para chamadas e audios, instale tambem o **Simple Voice Chat** e conecte-se a voz (o servidor precisa te ver conectado).
+**Servidor com CelularCraft** (opcional, libera tudo): Fabric + Fabric API + **Simple Voice Chat** + este `.jar` em `mods/`.
+Abra a porta UDP do Simple Voice Chat (padrao 24454). Todos que forem usar chamadas precisam do mod no cliente.
+**Servidor sem o mod**: nada a instalar; o celular funciona no modo LOCAL (so `/msg`).
+
 ## Limites conhecidos
+- Mensagens recebidas no modo LOCAL so sao reconhecidas no formato padrao do `/msg` do Minecraft; plugins que mudam o formato nao funcionam.
+- Enviar mensagem com Enter ainda nao existe (use o botao de enviar).
+- Chamadas exigem o CelularCraft nos DOIS jogadores, o servidor com o mod e o Simple Voice Chat conectado nos dois.
 - O celular e desenhado na tela (HUD), nao e um modelo 3D na mao; so voce o ve.
 
 ## Apps
