@@ -1,0 +1,13 @@
+Testes com STUBS do CelularCraft (nao fazem parte do `./gradlew build`).
+
+O que e: o codigo real de PhoneManager, PhoneData, PhonePayloads, cosmetics/*, ClientState, LocalPhone, ServerSupport e Theme e compilado
+contra substitutos minimos (stubs/) das classes do Minecraft/Fabric, e test/ executa cenarios com jogadores simulados.
+O que NAO e: nao carrega o Minecraft, nao desenha nada, nao usa rede nem audio reais.
+
+Rodar (JDK 21+; precisa do gson-2.10.jar, por padrao em /opt/gradle-8.14.3/lib; ou GSON=/caminho/gson.jar):
+    ./tools/harness/run.sh
+Os testes de assinatura chamam `openssl` (3.x); sem ele esses 3 testes sao ignorados (aparece SKIP).
+Saida: PASS/FAIL por verificacao e um resumo por bloco.
+
+Limite importante: se uma classe real do Minecraft tiver assinatura diferente do stub, estes testes continuam passando e o
+`./gradlew build` falha. Por isso a compilacao real (GitHub Actions) e insubstituivel.

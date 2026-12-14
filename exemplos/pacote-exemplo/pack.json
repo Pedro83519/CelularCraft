@@ -1,0 +1,17 @@
+{
+  "signer": "",
+  "collections": [
+    {
+      "id": "exemplo",
+      "name": "Colecao Exemplo",
+      "description": "Modelo para criar a sua colecao",
+      "inspired": "um tema qualquer",
+      "color": "#3B82F6"
+    }
+  ],
+  "items": [
+    { "id": "exemplo_halo", "name": "Halo Azul", "collection": "exemplo", "slot": "halo", "particle": "dust", "color": "#3B82F6", "size": 1.0 },
+    { "id": "exemplo_asas", "name": "Asas de Brasa", "collection": "exemplo", "slot": "wings", "particle": "flame" },
+    { "id": "exemplo_rastro", "name": "Rastro de Notas", "collection": "exemplo", "slot": "trail", "particle": "note" }
+  ]
+}

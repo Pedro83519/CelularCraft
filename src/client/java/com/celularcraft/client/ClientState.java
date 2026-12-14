@@ -75,6 +75,11 @@ public final class ClientState {
 		return state.has("call") ? state.getAsJsonObject("call") : null;
 	}
 
+	/** Meus cosmeticos equipados (posicao -> id), como o servidor confirmou. */
+	public static JsonObject equipped() {
+		return state.has("cos") && state.get("cos").isJsonObject() ? state.getAsJsonObject("cos") : new JsonObject();
+	}
+
 	public static String me() {
 		return state.has("me") ? state.get("me").getAsString() : "";
 	}

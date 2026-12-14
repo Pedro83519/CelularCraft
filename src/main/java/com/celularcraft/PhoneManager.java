@@ -4,6 +4,8 @@ import com.celularcraft.PhoneData.CallLog;
 import com.celularcraft.PhoneData.Conv;
 import com.celularcraft.PhoneData.Msg;
 import com.celularcraft.PhoneData.Settings;
+import com.celularcraft.cosmetics.Catalog;
+import com.celularcraft.cosmetics.Fx;
 import com.celularcraft.voice.Voice;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
@@ -24,6 +26,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -70,6 +73,9 @@ public class PhoneManager {
 	private final Map<UUID, Rec> recs = new ConcurrentHashMap<>();
 	private final Map<UUID, long[]> rate = new HashMap<>();
 	private final Map<UUID, Long> lastFrame = new ConcurrentHashMap<>();
+	private final Map<UUID, Long> lastEquip = new HashMap<>();
+	/** Jogadores no meio da saida: o evento de desconexao pode rodar com o jogador ainda na lista do servidor. */
+	private final Set<UUID> leaving = ConcurrentHashMap.newKeySet();
 	/** Jogadores que ja enviaram um pacote do CelularCraft (prova de que o cliente tem o mod). */
 	private final Set<UUID> modded = ConcurrentHashMap.newKeySet();
 	/** Jogadores cujo suporte ao mod ja foi comunicado aos demais (evita reenviar o estado a cada sync). */
@@ -85,6 +91,7 @@ public class PhoneManager {
 		recs.clear();
 		rate.clear();
 		lastFrame.clear();
+		lastEquip.clear();
 		modded.clear();
 		announced.clear();
 		dirty = false;
@@ -107,6 +114,7 @@ public class PhoneManager {
 		recs.clear();
 		rate.clear();
 		lastFrame.clear();
+		lastEquip.clear();
 		modded.clear();
 		announced.clear();
 		data = new PhoneData.Data();
@@ -168,14 +176,20 @@ public class PhoneManager {
 		recs.remove(id);
 		rate.remove(id);
 		lastFrame.remove(id);
+		lastEquip.remove(id);
 		Voice.stop(id);
 		if (calls.containsKey(id)) endCall(id);
 		Voice.dropChannels(id);
 		modded.remove(id);
 		announced.remove(id);
 		if (server != null) {
-			for (ServerPlayer o : server.getPlayerList().getPlayers()) {
-				if (!o.getUUID().equals(id)) sendState(o);
+			leaving.add(id);   // enquanto avisa os outros, este jogador ja conta como offline
+			try {
+				for (ServerPlayer o : server.getPlayerList().getPlayers()) {
+					if (!o.getUUID().equals(id)) sendState(o);
+				}
+			} finally {
+				leaving.remove(id);
 			}
 		}
 	}
@@ -185,6 +199,7 @@ public class PhoneManager {
 		tick++;
 		if (server == null) return;
 		if (dirty && tick % 100 == 0) save();
+		Fx.tick(server, tick, this::equippedOf, id -> settings(id).fx);
 
 		for (Call c : new HashSet<>(calls.values())) {
 			if (!c.active) {
@@ -254,12 +269,17 @@ public class PhoneManager {
 		String a = str(o, "a");
 		UUID me = p.getUUID();
 		data.names.put(me.toString(), p.getName().getString());
-		switch (a) {
-			case "sync" -> sendState(p);
-			case "set" -> setSetting(p, str(o, "k"), o.get("v"));
-			case "leave" -> leaveGroup(p, str(o, "c"));
-			case "mutec" -> muteContact(p, str(o, "id"));
-			default -> action(p, a, o);
+		try {
+			switch (a) {
+				case "sync" -> sendState(p);
+				case "set" -> setSetting(p, str(o, "k"), o.get("v"));
+				case "leave" -> leaveGroup(p, str(o, "c"));
+				case "mutec" -> muteContact(p, str(o, "id"));
+				default -> action(p, a, o);
+			}
+		} catch (RuntimeException e) {
+			// pacote malformado de um cliente nao pode derrubar o servidor nem a conexao
+			CelularCraft.LOGGER.warn("Pacote invalido de {} ignorado ({}): {}", p.getName().getString(), a, e.toString());
 		}
 	}
 
@@ -300,6 +320,8 @@ public class PhoneManager {
 			case "recstop" -> stopRec(p, true);
 			case "reccancel" -> stopRec(p, false);
 			case "play" -> playAudio(p, str(o, "id"));
+			case "equip" -> equip(p, str(o, "id"));
+			case "unequip" -> unequip(p, str(o, "s"));
 			default -> { }
 		}
 	}
@@ -352,6 +374,7 @@ public class PhoneManager {
 				case "notif" -> s.notif = v.getAsBoolean();
 				case "ring" -> s.ring = v.getAsBoolean();
 				case "dnd" -> s.dnd = v.getAsBoolean();
+				case "fx" -> s.fx = v.getAsBoolean();
 				default -> { return; }
 			}
 		} catch (Exception e) {
@@ -359,6 +382,70 @@ public class PhoneManager {
 		}
 		markDirty();
 		sendState(p);
+	}
+
+	// ------------------------------------------------------------ cosmeticos
+	/** Cosmeticos equipados do jogador, ja filtrados: so ids que existem no catalogo e batem com a posicao. */
+	private Map<String, String> equippedOf(UUID id) {
+		Map<String, String> out = new LinkedHashMap<>();
+		Map<String, String> raw = data.equipped == null || id == null ? null : data.equipped.get(id.toString());
+		if (raw == null) return out;
+		Catalog cat = Catalog.get();
+		for (Map.Entry<String, String> e : raw.entrySet()) {
+			Catalog.Item it = cat.item(e.getValue());
+			if (it != null && it.slot.key().equals(e.getKey())) out.put(e.getKey(), it.id);
+		}
+		return out;
+	}
+
+	/** O servidor decide a posicao pelo catalogo; o cliente so informa o id. Ids desconhecidos sao recusados. */
+	private void equip(ServerPlayer p, String itemId) {
+		Catalog.Item it = Catalog.get().item(itemId);
+		if (it == null) {
+			notice(p, "Cosmetico desconhecido");
+			return;
+		}
+		if (!cosmeticCooldown(p)) return;
+		if (data.equipped == null) data.equipped = new HashMap<>();
+		Map<String, String> m = data.equipped.computeIfAbsent(p.getUUID().toString(), x -> new LinkedHashMap<>());
+		if (it.id.equals(m.get(it.slot.key()))) {
+			sendState(p);
+			return;
+		}
+		m.put(it.slot.key(), it.id);
+		cosmeticsChanged();
+	}
+
+	/** slot = posicao a limpar, ou "all" para tirar tudo. */
+	private void unequip(ServerPlayer p, String slot) {
+		if (data.equipped == null || !cosmeticCooldown(p)) return;
+		Map<String, String> m = data.equipped.get(p.getUUID().toString());
+		if (m == null || m.isEmpty()) {
+			sendState(p);
+			return;
+		}
+		if ("all".equals(slot)) m.clear();
+		else if (com.celularcraft.cosmetics.Slot.of(slot) == null || m.remove(slot) == null) {
+			sendState(p);
+			return;
+		}
+		if (m.isEmpty()) data.equipped.remove(p.getUUID().toString());
+		cosmeticsChanged();
+	}
+
+	/** No maximo uma troca a cada 4 ticks por jogador. */
+	private boolean cosmeticCooldown(ServerPlayer p) {
+		Long last = lastEquip.get(p.getUUID());
+		if (last != null && tick - last < 4) return false;
+		lastEquip.put(p.getUUID(), tick);
+		return true;
+	}
+
+	/** Todos os jogadores com o mod recebem o estado novo (a selecao aparece sincronizada nos contatos). */
+	private void cosmeticsChanged() {
+		markDirty();
+		if (server == null) return;
+		for (ServerPlayer o : server.getPlayerList().getPlayers()) sendState(o);
 	}
 
 	private void muteContact(ServerPlayer p, String id) {
@@ -661,10 +748,12 @@ public class PhoneManager {
 		sj.addProperty("notif", s.notif);
 		sj.addProperty("ring", s.ring);
 		sj.addProperty("dnd", s.dnd);
+		sj.addProperty("fx", s.fx);
 		JsonArray muted = new JsonArray();
 		for (String m : s.muted) muted.add(m);
 		sj.add("muted", muted);
 		root.add("settings", sj);
+		root.add("cos", GSON.toJsonTree(equippedOf(me)));
 
 		JsonArray contacts = new JsonArray();
 		for (Map.Entry<String, String> e : data.names.entrySet()) {
@@ -678,6 +767,10 @@ public class PhoneManager {
 			c.addProperty("mod", cp == null || hasMod(cp));
 			c.addProperty("busy", cid != null && calls.containsKey(cid));
 			c.addProperty("dnd", settings(cid).dnd);
+			if (cp != null) {
+				Map<String, String> ce = equippedOf(cid);
+				if (!ce.isEmpty()) c.add("cos", GSON.toJsonTree(ce));
+			}
 			contacts.add(c);
 		}
 		root.add("contacts", contacts);
@@ -759,7 +852,7 @@ public class PhoneManager {
 	}
 
 	private ServerPlayer online(UUID id) {
-		return id == null || server == null ? null : server.getPlayerList().getPlayer(id);
+		return id == null || server == null || leaving.contains(id) ? null : server.getPlayerList().getPlayer(id);
 	}
 
 	private String name(UUID id) {

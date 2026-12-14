@@ -1,12 +1,16 @@
 package com.celularcraft;
 
+import com.celularcraft.cosmetics.Catalog;
+import com.celularcraft.cosmetics.Limits;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.resources.Identifier;
+import java.nio.file.Path;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,6 +29,9 @@ public class CelularCraft implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		Path cfg = FabricLoader.getInstance().getConfigDir().resolve(MOD_ID);
+		Limits.load(cfg.resolve("cosmetics.json"));
+		Catalog.set(Catalog.load(cfg.resolve("packs"), cfg.resolve("trusted-creators.json")));
 		PayloadTypeRegistry.playC2S().register(PhonePayloads.C2S.TYPE, PhonePayloads.C2S.CODEC);
 		PayloadTypeRegistry.playS2C().register(PhonePayloads.S2C.TYPE, PhonePayloads.S2C.CODEC);
 		PayloadTypeRegistry.playS2C().register(PhonePayloads.Sfx.TYPE, PhonePayloads.Sfx.CODEC);

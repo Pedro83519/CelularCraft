@@ -1,0 +1,1 @@
+package net.minecraft.core.particles; public class DustParticleOptions implements ParticleOptions { public final int color; public final float scale; public DustParticleOptions(int color,float scale){this.color=color;this.scale=scale;} }

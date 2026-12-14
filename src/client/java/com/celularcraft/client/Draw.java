@@ -1,6 +1,7 @@
 package com.celularcraft.client;
 
 import com.celularcraft.CelularCraft;
+import com.celularcraft.cosmetics.Catalog;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
@@ -42,6 +43,22 @@ public final class Draw {
 		Identifier id = ICONS.computeIfAbsent(dark ? name + "_d" : name,
 			n -> CelularCraft.id("textures/gui/icon/" + n + ".png"));
 		g.blit(RenderPipelines.GUI_TEXTURED, id, x, y, 0, 0, size, size, 32, 32, 32, 32);
+	}
+
+	private static final Map<String, Identifier> COSMETICS = new HashMap<>();
+
+	/** Icone de um cosmetico: textura 16x16 do item embutido; itens de pacote ganham um quadrado colorido com a inicial. */
+	public static void cosmetic(GuiGraphics g, net.minecraft.client.gui.Font font, Catalog.Item it, int x, int y, int size) {
+		if (it.builtin) {
+			Identifier id = COSMETICS.computeIfAbsent(it.id, n -> CelularCraft.id("textures/gui/cosmetic/" + n + ".png"));
+			g.blit(RenderPipelines.GUI_TEXTURED, id, x, y, 0, 0, size, size, 16, 16, 16, 16);
+			return;
+		}
+		rrect(g, x, y, size, size, it.color);
+		if (size >= 14) {
+			String ini = it.name.isEmpty() ? "?" : it.name.substring(0, 1).toUpperCase();
+			g.drawString(font, ini, x + (size - font.width(ini)) / 2, y + (size - 8) / 2, 0xFFFFFFFF, false);
+		}
 	}
 
 	public static int lighten(int c) {

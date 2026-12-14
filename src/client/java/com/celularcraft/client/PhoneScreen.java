@@ -2,6 +2,8 @@ package com.celularcraft.client;
 
 import com.celularcraft.CelularCraft;
 import com.celularcraft.PhonePayloads;
+import com.celularcraft.cosmetics.Catalog;
+import com.celularcraft.cosmetics.Slot;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -32,7 +34,7 @@ import java.util.Set;
  * usam botoes invisiveis por cima. O estado vem sempre do servidor (ClientState).
  */
 public class PhoneScreen extends Screen {
-	private enum Page { HOME, MESSAGES, CHAT, CONTACTS, CALLS, GROUP, APPEARANCE, SETTINGS, CALL }
+	private enum Page { HOME, MESSAGES, CHAT, CONTACTS, CALLS, GROUP, APPEARANCE, COSMETICS, SETTINGS, CALL }
 
 	private interface Op {
 		void draw(GuiGraphics g, int mx, int my);
@@ -266,6 +268,7 @@ public class PhoneScreen extends Screen {
 			case CALLS -> callsPage();
 			case GROUP -> groupPage();
 			case APPEARANCE -> appearancePage();
+			case COSMETICS -> cosmeticsPage();
 			case SETTINGS -> settingsPage();
 			case CALL -> callPage(call);
 		}
@@ -356,26 +359,31 @@ public class PhoneScreen extends Screen {
 		});
 		// cartao: jogador
 		int iy = wy + 50;
-		rrect(cx0, iy, cw, 24, 0x66000000);
-		op((g, mx, my) -> {
-			var p = Minecraft.getInstance().player;
-			if (p == null) return;
-			g.drawString(font, clip(p.getName().getString(), cw - 16), cx0 + 8, iy + 4, WHITE, false);
-			g.drawString(font, "X " + p.getBlockX() + "  Y " + p.getBlockY() + "  Z " + p.getBlockZ(), cx0 + 8, iy + 14, 0xFFCCCCCC, false);
-		});
+		// em telas baixas o cartao do jogador some para caber as tres fileiras de apps
+		boolean compact = ph < 240;
+		if (!compact) {
+			rrect(cx0, iy, cw, 24, 0x66000000);
+			op((g, mx, my) -> {
+				var p = Minecraft.getInstance().player;
+				if (p == null) return;
+				g.drawString(font, clip(p.getName().getString(), cw - 16), cx0 + 8, iy + 4, WHITE, false);
+				g.drawString(font, "X " + p.getBlockX() + "  Y " + p.getBlockY() + "  Z " + p.getBlockZ(), cx0 + 8, iy + 14, 0xFFCCCCCC, false);
+			});
+		}
 
-		int ty = iy + 34;
-		int pitch = Math.max(44, Math.min(56, (y1 - ty - (call != null ? 22 : 0)) / 2));
-		String[] names = {"Mensagens", "Chamadas", "Contatos", "Grupos", "Aparencia", "Config."};
-		String[] icons = {"message", "phone", "user", "group", "palette", "gear"};
-		int[] colors = {0xFF3B82F6, 0xFF34C759, 0xFFFF9F0A, 0xFFAF52DE, 0xFFFF2D55, 0xFF8E8E93};
-		Page[] pages = {Page.MESSAGES, Page.CALLS, Page.CONTACTS, Page.GROUP, Page.APPEARANCE, Page.SETTINGS};
-		int[] badges = {ClientState.totalUnread(), ClientState.missedCalls(), 0, 0, 0, 0};
+		int ty = compact ? iy : iy + 34;
+		int rows = 3;
+		int pitch = Math.max(40, Math.min(56, (y1 - ty - (call != null ? 22 : 0)) / rows));
+		String[] names = {"Mensagens", "Chamadas", "Contatos", "Grupos", "Aparencia", "Cosmeticos", "Config."};
+		String[] icons = {"message", "phone", "user", "group", "palette", "sparkle", "gear"};
+		int[] colors = {0xFF3B82F6, 0xFF34C759, 0xFFFF9F0A, 0xFFAF52DE, 0xFFFF2D55, 0xFFFFB020, 0xFF8E8E93};
+		Page[] pages = {Page.MESSAGES, Page.CALLS, Page.CONTACTS, Page.GROUP, Page.APPEARANCE, Page.COSMETICS, Page.SETTINGS};
+		int[] badges = {ClientState.totalUnread(), ClientState.missedCalls(), 0, 0, 0, 0, 0};
 		int size = 30;
 		int gap = (cw - 3 * size) / 2;
 		boolean local = ClientState.isLocal();
 		int slot = 0;
-		for (int i = 0; i < 6; i++) {
+		for (int i = 0; i < pages.length; i++) {
 			if (local && (pages[i] == Page.CALLS || pages[i] == Page.GROUP)) continue;
 			int tx = cx0 + (slot % 3) * (size + gap);
 			int tyy = ty + (slot / 3) * pitch;
@@ -675,7 +683,20 @@ public class PhoneScreen extends Screen {
 			text(clip(name, cw - 90), cx0 + 28, ry + 3, t.text());
 			String status = !on ? "Offline" : !mod ? "Sem CelularCraft" : busy ? "Em chamada" : dnd ? "Nao perturbe" : "Online";
 			text(status, cx0 + 28, ry + 14, !on ? t.sub() : !mod ? t.sub() : busy ? 0xFFFF9F0A : dnd ? RED : GREEN);
-			if (ClientState.muted(id)) icon("bell_off", cx0 + 28 + font.width(clip(name, cw - 90)) + 3, ry + 2, 9, t.light());
+			int nx = cx0 + 28 + font.width(clip(name, cw - 90)) + 3;
+			if (ClientState.muted(id)) {
+				icon("bell_off", nx, ry + 2, 9, t.light());
+				nx += 11;
+			}
+			if (c.has("cos") && c.get("cos").isJsonObject()) {
+				for (var ce : c.getAsJsonObject("cos").entrySet()) {
+					Catalog.Item ci = Catalog.get().item(ce.getValue().getAsString());
+					if (ci == null || nx + 9 > cx1 - 58) continue;
+					final int sx = nx;
+					op((g, mx, my) -> Draw.cosmetic(g, font, ci, sx, ry + 2, 9));
+					nx += 10;
+				}
+			}
 			iconBtn("message", cx1 - 54, ry + 12, 16, t.surface2(), t.light(), () -> openChat(CelularCraft.dmId(ClientState.me(), id), name));
 			if (on && mod && !busy && !dnd && !ClientState.isLocal()) {
 				iconBtn("phone", cx1 - 36, ry + 12, 16, GREEN, false, () -> startCall(id, false));
@@ -796,6 +817,75 @@ public class PhoneScreen extends Screen {
 			});
 			hit(wx, wyy, ww, wh, () -> set("wallpaper", idx));
 		}
+	}
+
+	// ====================================================================== COSMETICOS
+	private int cosSlot = 0;
+
+	private void cosmeticsPage() {
+		header("Cosmeticos", true);
+		if (ServerSupport.status() != ServerSupport.Status.SUPPORTED) {
+			String[] msg = {"Os cosmeticos precisam do", "CelularCraft instalado no", "servidor (ou no mundo", "local). Neste servidor o", "celular so envia /msg."};
+			for (int i = 0; i < msg.length; i++) text(msg[i], cx0, y0 + 6 + i * 11, t.sub());
+			return;
+		}
+		Catalog cat = Catalog.get();
+		Slot[] slots = Slot.values();
+		cosSlot = Math.max(0, Math.min(slots.length - 1, cosSlot));
+		final Slot cur = slots[cosSlot];
+		List<Catalog.Item> items = cat.items(cur);
+		JsonObject eq = ClientState.equipped();
+		String wearing = eq.has(cur.key()) ? eq.get(cur.key()).getAsString() : "";
+
+		// seletor de posicao
+		int sy = py + 40;
+		button("<", cx0, sy, 18, 16, t.surface2(), t.text(), () -> {
+			cosSlot = (cosSlot + slots.length - 1) % slots.length;
+			listScroll = 0;
+			rebuildWidgets();
+		});
+		button(">", cx1 - 18, sy, 18, 16, t.surface2(), t.text(), () -> {
+			cosSlot = (cosSlot + 1) % slots.length;
+			listScroll = 0;
+			rebuildWidgets();
+		});
+		rrect(cx0 + 20, sy, cw - 40, 16, t.surface());
+		textC(cur.label + "  " + (cosSlot + 1) + "/" + slots.length, cx0 + cw / 2, sy + 4, t.text());
+
+		int top = sy + 22, rowH = 26, bottom = y1 - 22;
+		int vis = visibleRows(items.size(), rowH, top, bottom);
+		scrollArrows(cx1 - 2);
+		for (int i = 0; i < vis && listScroll + i < items.size(); i++) {
+			Catalog.Item it = items.get(listScroll + i);
+			Catalog.Collection col = cat.collection(it.collection);
+			boolean on = it.id.equals(wearing);
+			int ry = top + i * rowH;
+			rrect(cx0, ry, cw, rowH - 2, on ? Draw.withAlpha(t.accent(), 0x40) : t.surface());
+			op((g, mx, my) -> Draw.cosmetic(g, font, it, cx0 + 4, ry + 4, 16));
+			text(clip(it.name, cw - 66), cx0 + 26, ry + 3, t.text());
+			text(clip(col == null ? "" : (col.tag().isEmpty() ? "" : col.tag() + ": ") + col.name, cw - 66), cx0 + 26, ry + 13, col == null ? t.sub() : Draw.withAlpha(col.color, 0xFF));
+			if (on) button("Tirar", cx1 - 36, ry + 4, 34, 16, t.surface2(), t.text(), () -> unequip(cur.key()));
+			else button("Usar", cx1 - 36, ry + 4, 34, 16, t.accent(), WHITE, () -> equip(it.id));
+		}
+		if (items.isEmpty()) text("Nenhum item nesta posicao", cx0, top + 6, t.sub());
+
+		// rodape: tirar tudo / efeitos
+		int by = y1 - 18, bw = (cw - 4) / 2;
+		boolean fx = ClientState.setBool("fx", true);
+		button("Tirar tudo", cx0, by, bw, 16, t.surface2(), t.text(), () -> unequip("all"));
+		button(fx ? "Efeitos: sim" : "Efeitos: nao", cx0 + bw + 4, by, bw, 16, fx ? t.accent() : t.surface2(), fx ? WHITE : t.text(), () -> setBool("fx", !fx));
+	}
+
+	private static void equip(String id) {
+		JsonObject o = new JsonObject();
+		o.addProperty("id", id);
+		send("equip", o);
+	}
+
+	private static void unequip(String slot) {
+		JsonObject o = new JsonObject();
+		o.addProperty("s", slot);
+		send("unequip", o);
 	}
 
 	// ====================================================================== CONFIGURACOES

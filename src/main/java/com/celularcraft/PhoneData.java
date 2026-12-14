@@ -36,6 +36,7 @@ public final class PhoneData {
 		public boolean notif = true;
 		public boolean ring = true;
 		public boolean dnd = false;
+		public boolean fx = true;   // mostrar os efeitos dos meus cosmeticos para os outros
 		public List<String> muted = new ArrayList<>();   // contatos silenciados (ids)
 	}
 
@@ -54,5 +55,7 @@ public final class PhoneData {
 		public Map<String, Settings> settings = new HashMap<>();
 		public Map<String, List<CallLog>> history = new HashMap<>();
 		public List<String> gifted = new ArrayList<>();
+		/** Cosmeticos equipados: uuid -> (posicao -> id do item). Pode ser null em mundos antigos. */
+		public Map<String, Map<String, String>> equipped = new HashMap<>();
 	}
 }

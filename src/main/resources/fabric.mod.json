@@ -3,7 +3,7 @@
 	"id": "celularcraft",
 	"version": "${version}",
 	"name": "CelularCraft",
-	"description": "Um celular funcional no Minecraft: chamadas, videochamadas, audios, mensagens e grupos. Requer Simple Voice Chat.",
+	"description": "Um celular no Minecraft: mensagens, grupos, chamadas, audios e cosmeticos gratuitos. Chamadas exigem Simple Voice Chat.",
 	"authors": ["Voce"],
 	"license": "CC0-1.0",
 	"icon": "assets/celularcraft/icon.png",

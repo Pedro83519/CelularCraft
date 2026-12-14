@@ -1,0 +1,2 @@
+package net.fabricmc.loader.api; import java.nio.file.*;
+public class FabricLoader { public static Path CONFIG; static FabricLoader I=new FabricLoader(); public static FabricLoader getInstance(){return I;} public Path getConfigDir(){return CONFIG;} }

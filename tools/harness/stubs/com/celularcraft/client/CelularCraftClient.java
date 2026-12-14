@@ -1,0 +1,1 @@
+package com.celularcraft.client; import java.util.*; public class CelularCraftClient { public static final List<String> SFX=new ArrayList<>(); public static void playSfx(int k,int v){SFX.add(k+":"+v);} }
