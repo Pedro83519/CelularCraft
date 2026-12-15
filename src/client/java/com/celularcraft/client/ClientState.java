@@ -99,6 +99,11 @@ public final class ClientState {
 		return s.has(k) ? s.get(k).getAsInt() : 0;
 	}
 
+	public static String setStr(String k) {
+		JsonObject s = settings();
+		return s.has(k) && s.get(k).isJsonPrimitive() ? s.get(k).getAsString() : "";
+	}
+
 	public static boolean setBool(String k, boolean def) {
 		JsonObject s = settings();
 		return s.has(k) ? s.get(k).getAsBoolean() : def;

@@ -17,6 +17,19 @@ public record Theme(String name, boolean light, int bg, int surface, int surface
 		{0xFF2B2E38, 0xFF08090C}
 	};
 
+	/** Cores do banner do perfil (indice 0..7, o mesmo valor que o servidor guarda). */
+	public static final int[] BANNERS = {0xFF3B82F6, 0xFF34C759, 0xFFFF9F0A, 0xFFAF52DE, 0xFFFF2D55, 0xFF14B8A6, 0xFF6B7280, 0xFFFFB020};
+
+	public static int banner(int i) {
+		return BANNERS[Math.max(0, Math.min(BANNERS.length - 1, i))];
+	}
+
+	/** Versao mais escura de uma cor (para o degrade do banner). */
+	public static int darker(int c) {
+		int r = ((c >> 16) & 255) * 55 / 100, g = ((c >> 8) & 255) * 55 / 100, b = (c & 255) * 55 / 100;
+		return 0xFF000000 | (r << 16) | (g << 8) | b;
+	}
+
 	public static Theme get(int i) {
 		return ALL[Math.max(0, Math.min(ALL.length - 1, i))];
 	}

@@ -40,6 +40,11 @@ public final class PhoneHud {
 	private static float progress = 0f;   // 0 = guardado, 1 = na mao
 	private static long lastNs = 0;
 
+	/** O celular 3D esta valendo (ligado nas configuracoes e sem erro de renderizacao)? */
+	public static boolean hand3dActive() {
+		return ClientConfig.hand3d && !HeldPhoneRenderer.failed();
+	}
+
 	/** Pula a animacao (usado ao abrir a tela interativa). */
 	public static void snap() {
 		progress = 1f;
@@ -54,9 +59,16 @@ public final class PhoneHud {
 		float target = out ? 1f : 0f;
 		float step = dt * 4f;   // ~0,25 s
 		progress = progress < target ? Math.min(target, progress + step) : Math.max(target, progress - step);
-		if (mc.player == null || mc.screen != null || mc.options.hideGui || progress <= 0f) return;
+		if (mc.player == null) return;
 		int w = mc.getWindow().getGuiScaledWidth();
 		int h = mc.getWindow().getGuiScaledHeight();
+		if (!mc.options.hideGui) {
+			PhoneCamera.drawOverlay(g, mc.font, w, h);
+			if (mc.screen == null) Toasts.render(g, mc.font, w);
+		}
+		if (mc.screen != null || mc.options.hideGui || progress <= 0f) return;
+		// celular 3D na mao ativo: o celular do canto da tela so aparece durante uma chamada
+		if (hand3dActive() && ClientState.call() == null) return;
 		PhoneScreen s = instance();
 		// 1.21.11: Screen.init(int, int) e final; `minecraft` e `font` ja vem do construtor. Na primeira chamada monta a
 		// interface; nas seguintes (janela redimensionada) reposiciona/reconstroi os widgets.

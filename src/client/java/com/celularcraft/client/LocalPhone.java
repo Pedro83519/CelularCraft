@@ -132,6 +132,7 @@ public final class LocalPhone {
 		switch (a) {
 			case "sync" -> { }
 			case "set" -> setSetting(o.has("k") ? o.get("k").getAsString() : "", o.get("v"));
+			case "profile" -> setProfile(o);
 			case "mutec" -> muteContact(o.has("id") ? o.get("id").getAsString() : "");
 			case "msg" -> sendMsg(mc, o.has("c") ? o.get("c").getAsString() : "", o.has("t") ? o.get("t").getAsString() : "");
 			default -> {
@@ -170,6 +171,29 @@ public final class LocalPhone {
 			return;
 		}
 		save();
+	}
+
+	/** Perfil local (so neste computador): frase e cor do banner. A mesma limpeza que o servidor faz. */
+	private static void setProfile(JsonObject o) {
+		PhoneData.Settings s = settings();
+		if (o.has("bio") && o.get("bio").isJsonPrimitive()) s.bio = cleanBio(o.get("bio").getAsString());
+		if (o.has("banner") && o.get("banner").isJsonPrimitive()) {
+			try {
+				s.banner = clamp(o.get("banner").getAsInt(), 0, 7);
+			} catch (Exception ignored) {
+			}
+		}
+		save();
+	}
+
+	static String cleanBio(String raw) {
+		StringBuilder sb = new StringBuilder();
+		for (int i = 0; i < raw.length(); i++) {
+			char ch = raw.charAt(i);
+			sb.append(ch < 32 || ch == 127 || ch == '\u00a7' ? ' ' : ch);
+		}
+		String t = sb.toString().trim().replaceAll(" {2,}", " ");
+		return t.length() > 40 ? t.substring(0, 40).trim() : t;
 	}
 
 	private static void muteContact(String id) {
@@ -270,6 +294,8 @@ public final class LocalPhone {
 		sj.addProperty("notif", s.notif);
 		sj.addProperty("ring", s.ring);
 		sj.addProperty("dnd", s.dnd);
+		sj.addProperty("bio", s.bio == null ? "" : s.bio);
+		sj.addProperty("banner", s.banner);
 		JsonArray muted = new JsonArray();
 		for (String m : s.muted) muted.add(m);
 		sj.add("muted", muted);

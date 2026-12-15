@@ -1,14 +1,14 @@
-# Testes - CelularCraft 3.0.0
+# Testes - CelularCraft 3.1.0
 
 Tres categorias, que NAO se misturam:
 
 | Categoria | O que e | Situacao nesta versao |
 |---|---|---|
 | **Automatizado no build** | Testes JUnit rodados por `./gradlew build` | **Nao existem.** O build so compila. |
-| **Testes com stubs** | `tools/harness/run.sh`: codigo real do mod contra substitutos minimos de Minecraft/Fabric, com jogadores simulados | **192 verificacoes, 0 falhas** na ultima execucao (servidor 63 + cliente 41 + cosmeticos/identidade 88; veja abaixo). Prova a LOGICA, nao o jogo. |
+| **Testes com stubs** | `tools/harness/run.sh`: codigo real do mod contra substitutos minimos de Minecraft/Fabric, com jogadores simulados | **282 verificacoes, 0 falhas** na ultima execucao (servidor 63 + cliente 41 + cosmeticos/identidade 88 + 3.1 fotos/perfil/mao no servidor 56 + 3.1 galeria/geometria/perfil local no cliente 34; veja abaixo). Prova a LOGICA, nao o jogo. |
 | **Testes reais no Minecraft** | Cliente + servidor + Simple Voice Chat de verdade | **Nenhum foi executado.** Tudo marcado NAO TESTADO abaixo precisa ser conferido por voce. |
 
-**Compilacao:** `./gradlew build` NAO foi executado nesta revisao (o ambiente nao alcanca `services.gradle.org`, nem os repositorios do Fabric/Mojang, e nao tem JDK 25). A compilacao da 3.0.0 so e confirmada pelo GitHub Actions. A versao 2.6.x compilou la (confirmado por voce); o codigo novo da 3.0 ainda nao.
+**Compilacao (3.1.0):** `./gradlew build` NAO foi executado (nem a 3.0.0 nem a 3.1.0 foram compiladas por quem as escreveu); nesta revisao (o ambiente nao alcanca `services.gradle.org`, nem os repositorios do Fabric/Mojang, e nao tem JDK 25). A compilacao da 3.1.0 so e confirmada pelo GitHub Actions. A versao 2.6.x compilou la (confirmado por voce); o codigo novo da 3.0 e da 3.1 ainda nao. **Por isso nao ha .jar nesta entrega.** Alem dos stubs foi feita uma checagem de sintaxe de todos os fontes (`javac` so com parse) e uma compilacao sem o Minecraft no classpath, em que os unicos erros restantes sao tipos do Minecraft/Fabric ausentes (nenhum metodo/variavel PROPRIO do mod faltando) - isso NAO verifica as assinaturas reais do Minecraft.
 Risco conhecido dos stubs: se uma classe real do Minecraft tiver assinatura diferente da que foi usada (ex.: `DustParticleOptions(int, float)`, `ServerLevel.sendParticles`, `LivingEntity.yBodyRot`, `isDeadOrDying()`, `ServerPlayer.level()`), os stubs passam e o build falha. Essas assinaturas foram conferidas na documentacao dos mapeamentos 1.21.11, nao compiladas.
 
 Legenda abaixo: **STUBS** = verificado nos testes com stubs; **NAO TESTADO** = so o jogo real prova.
@@ -18,6 +18,38 @@ Legenda abaixo: **STUBS** = verificado nos testes com stubs; **NAO TESTADO** = s
 - Cliente (`ServerSupport`, `LocalPhone`, ajustes por servidor): 41
 - Cosmeticos e identidade: 88, dos quais 3 dependem do `openssl` (sem ele o harness mostra SKIP e o total seria 85)
 - Total: 192 ok, 0 falhas. (Explicacao dos numeros antigos: 104 = so servidor 63 + cliente 41, antes dos cosmeticos; 153 = 104 + 49 verificacoes de cosmeticos da primeira entrega da 3.0.0, que o TESTES.md daquela entrega nao atualizou. Agora ha 88 de cosmeticos/identidade.)
+
+## E - 3.1.0: celular na mao, Camera, Galeria, Perfil, Compartilhar
+Contagem: servidor 3.1 = 56 verificacoes (`PhotoHarness`), cliente 3.1 = 34 (`ClientHarness31`).
+
+| Item | Estado |
+|---|---|
+| Servidor: privacidade de fotos (Todos / quem ja falou / Ninguem), so conversa privada, bloqueio (mensagem, foto, ligacao, perfil, local) | STUBS |
+| Servidor: envio em partes (ordem, tamanho anunciado, parte avulsa ignorada, expiracao), PNG invalido/grande/dimensoes, cooldown, cotas por jogador e total | STUBS |
+| Servidor: download so por participante, 4/s, apagar so o remetente (arquivo some, texto vira "[foto apagada]"), limpeza ao apagar/cortar historico, persistencia | STUBS |
+| Servidor: localizacao e cartao de perfil vindos do SERVIDOR (nao ha como forjar coordenadas); frase limpa (sem `§`, controle, >40) | STUBS |
+| Servidor: `hold` (sacar/guardar) validado, repassado so a quem tem o mod, enviado a quem entra, desligado quando o jogador sai | STUBS |
+| Cliente: galeria em disco (salvar so foto valida, nomes unicos, ordem, favoritos persistentes, apagar, limites de 200 fotos preservando favoritas e a recem-salva, nomes maliciosos/travessia de pasta recusados) | STUBS |
+| Cliente: geometria do celular 3D (tamanho, frente voltada para o rosto, tela e costas nao espelhadas, eixos ortogonais em orientacao qualquer, sem NaN olhando para cima, UVs dentro do atlas) | STUBS (a matematica; NAO como aparece no jogo) |
+| Cliente: perfil no modo local (frase limpa, banner 0..7) e `client.json` | STUBS |
+| **Compilacao** de todo o codigo novo do cliente (PhoneScreen, HeldPhoneRenderer, PhoneCamera, PhotoTextures, Toasts, ...) contra as classes REAIS do Minecraft 1.21.11 | **NAO TESTADO** (so o GitHub Actions) |
+| **Celular 3D na mao**: se aparece, onde fica (posicao/rotacao/escala), animacao de sacar/guardar, 1a e 3a pessoa, iluminacao, textura, ordem de desenho, se `WorldRenderEvents.AFTER_ENTITIES` aceita desenhar assim (matrizes relativas a camera, buffer descarregado) | **NAO TESTADO** (a parte de maior risco) |
+| **Outros jogadores verem o celular** num servidor real | **NAO TESTADO** (a logica do servidor: STUBS) |
+| **Camera**: captura sem interface/celular, 2 quadros de espera, temporizador, reabrir o celular, foto <= 200 KB, `Screenshot.takeScreenshot` fora do HUD | **NAO TESTADO** |
+| **Galeria**: miniaturas, visualizador, texturas na GPU (cache LRU), apagar/favoritar na tela | **NAO TESTADO** |
+| **Perfil / Contato / Compartilhar** na tela: botoes, campos de texto, rolagem, privacidade, bloqueio | **NAO TESTADO** |
+| **Fotos no chat** (miniaturas, "Carregando...", salvar, apagar para todos), localizacao (copiar), cartao de perfil | **NAO TESTADO** |
+| **Nova tela inicial** (grade, dock, animacao, transicao deslizante com `enableScissor`, toasts) e legibilidade em varias resolucoes / "Escala da interface" | **NAO TESTADO** |
+| Servidor sem o mod: celular 3D so local, Camera/Galeria/Perfil locais, nada de pacotes extras | NAO TESTADO no jogo (a ausencia de envio ao servidor: STUBS) |
+| Trafego real de fotos (banda, tempo de envio de 200 KB), varios jogadores | **NAO TESTADO** |
+
+### Roteiro manual da 3.1.0
+1. Build verde no GitHub Actions. Se falhar, mande o log: as assinaturas da Camera/render sao o ponto mais provavel.
+2. Mundo unico: **O** (celular aparece na mao, 1a pessoa), **F5** (3a pessoa: celular na frente do corpo), agachar, **P** (interface abre e o 3D some na 1a pessoa), ESC (volta).
+3. Camera: abra o app, enquadre, toque no botao; confira que a foto nao tem celular nem interface; teste temporizador e a tecla **N**. Galeria: abra, favorite, apague (confirme), compartilhe.
+4. Servidor com o mod + 2 clientes: um saca o celular, o outro tem que ve-lo; ao guardar/sair some. Enviar foto, localizacao e perfil; testar as tres opcoes de privacidade e bloquear.
+5. Cliente SEM o mod num servidor comum: celular 3D so para voce, Camera/Galeria funcionam, Compartilhar mostra o aviso, `/msg` continua.
+6. Janela pequena e GUI scale alta/baixa: a tela inicial e as paginas cabem?
 
 ## D - Cosmeticos e identidade (3.0.0)
 | Item | Estado |

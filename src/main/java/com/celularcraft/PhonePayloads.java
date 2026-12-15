@@ -67,6 +67,57 @@ public final class PhonePayloads {
 		}
 	}
 
+	/** Parte de uma foto (cliente -> servidor). Fotos maiores que um pacote sobem em varias partes, na ordem. */
+	public record PhotoC2S(int idx, byte[] data) implements CustomPacketPayload {
+		public static final Type<PhotoC2S> TYPE = new Type<>(CelularCraft.id("photo_c2s"));
+		public static final StreamCodec<RegistryFriendlyByteBuf, PhotoC2S> CODEC =
+			StreamCodec.composite(ByteBufCodecs.VAR_INT, PhotoC2S::idx, ByteBufCodecs.byteArray(PHOTO_CHUNK), PhotoC2S::data, PhotoC2S::new);
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return TYPE;
+		}
+	}
+
+	/** Foto completa pedida pelo cliente (servidor -> cliente). */
+	public record PhotoS2C(String id, byte[] data) implements CustomPacketPayload {
+		public static final Type<PhotoS2C> TYPE = new Type<>(CelularCraft.id("photo_s2c"));
+		public static final StreamCodec<RegistryFriendlyByteBuf, PhotoS2C> CODEC =
+			StreamCodec.composite(ByteBufCodecs.stringUtf8(40), PhotoS2C::id, ByteBufCodecs.byteArray(MAX_PHOTO_BYTES), PhotoS2C::data, PhotoS2C::new);
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return TYPE;
+		}
+	}
+
+	/** Um jogador sacou (on) ou guardou o celular; so vai para quem tem o mod. */
+	public record Held(String id, boolean on) implements CustomPacketPayload {
+		public static final Type<Held> TYPE = new Type<>(CelularCraft.id("held"));
+		public static final StreamCodec<RegistryFriendlyByteBuf, Held> CODEC =
+			StreamCodec.composite(ByteBufCodecs.stringUtf8(40), Held::id, ByteBufCodecs.BOOL, Held::on, Held::new);
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return TYPE;
+		}
+	}
+
+	public static final int MAX_PHOTO_BYTES = 200_000;
+	public static final int PHOTO_CHUNK = 30000;
+	public static final int MAX_PHOTO_SIDE = 640;
+	public static final int MIN_PHOTO_SIDE = 16;
+
+	/** Foto valida: PNG com cabecalho coerente, tamanho em bytes e lados dentro dos limites, terminando em IEND. */
+	public static boolean validPhoto(byte[] d) {
+		if (d == null || d.length < 40 || d.length > MAX_PHOTO_BYTES) return false;
+		int[] s = pngSize(d);
+		if (s == null || s[0] < MIN_PHOTO_SIDE || s[1] < MIN_PHOTO_SIDE || s[0] > MAX_PHOTO_SIDE || s[1] > MAX_PHOTO_SIDE) return false;
+		byte[] iend = {0, 0, 0, 0, 'I', 'E', 'N', 'D', (byte) 0xAE, 0x42, 0x60, (byte) 0x82};
+		for (int i = 0; i < iend.length; i++) if (d[d.length - iend.length + i] != iend[i]) return false;
+		return true;
+	}
+
 	public static final int MAX_FRAME_BYTES = 30000;
 	public static final int MAX_FRAME_SIDE = 256;
 

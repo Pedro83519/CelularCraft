@@ -10,6 +10,6 @@ Z="$ROOT/src"
 SRC=$(find "$HERE/stubs" "$HERE/test" -name '*.java'
   for f in PhoneManager PhoneData PhonePayloads; do echo "$Z/main/java/com/celularcraft/$f.java"; done
   find "$Z/main/java/com/celularcraft/cosmetics" -name '*.java'
-  for f in ClientState LocalPhone ServerSupport Theme; do echo "$Z/client/java/com/celularcraft/client/$f.java"; done)
+  for f in ClientState LocalPhone ServerSupport Theme PhotoStore PhoneGeometry ClientConfig; do echo "$Z/client/java/com/celularcraft/client/$f.java"; done)
 javac -nowarn -cp "$GSON" -d "$OUT" $SRC 2>&1 | grep -v "^Note:\|Picked up" || true
 java -Drepo="$ROOT" -cp "$OUT:$GSON:$Z/main/resources" com.celularcraft.client.Harness

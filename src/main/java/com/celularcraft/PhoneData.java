@@ -16,6 +16,8 @@ public final class PhoneData {
 		public int frames;     // >0 = mensagem de audio
 		public String audio;   // id do arquivo de audio
 		public long ts;        // epoch ms
+		public String photo;   // id da foto (arquivo photos/<id>.png no mundo), se for mensagem de foto
+		public String kind;    // null = texto; "loc" = localizacao; "prof" = cartao de perfil
 	}
 
 	public static class Conv {
@@ -37,6 +39,11 @@ public final class PhoneData {
 		public boolean ring = true;
 		public boolean dnd = false;
 		public boolean fx = true;   // mostrar os efeitos dos meus cosmeticos para os outros
+		/** Quem pode me enviar fotos: 0 = todos, 1 = so quem ja me escreveu (padrao), 2 = ninguem. */
+		public int photos = 1;
+		public String bio = "";     // frase do perfil (ate 40 caracteres, saneada no servidor)
+		public int banner = 0;      // cor do perfil 0..7
+		public List<String> blocked = new ArrayList<>();   // quem nao pode me enviar DM, foto nem ligar
 		public List<String> muted = new ArrayList<>();   // contatos silenciados (ids)
 	}
 

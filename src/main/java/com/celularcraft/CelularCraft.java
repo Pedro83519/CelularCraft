@@ -41,6 +41,13 @@ public class CelularCraft implements ModInitializer {
 		ServerPlayNetworking.registerGlobalReceiver(PhonePayloads.C2S.TYPE,
 			(payload, context) -> PhoneManager.I.handle(context.player(), payload.json()));
 
+		PayloadTypeRegistry.playC2S().register(PhonePayloads.PhotoC2S.TYPE, PhonePayloads.PhotoC2S.CODEC);
+		PayloadTypeRegistry.playS2C().register(PhonePayloads.PhotoS2C.TYPE, PhonePayloads.PhotoS2C.CODEC);
+		PayloadTypeRegistry.playS2C().register(PhonePayloads.Held.TYPE, PhonePayloads.Held.CODEC);
+
+		ServerPlayNetworking.registerGlobalReceiver(PhonePayloads.PhotoC2S.TYPE,
+			(payload, context) -> PhoneManager.I.onPhotoChunk(context.player(), payload.idx(), payload.data()));
+
 		ServerPlayNetworking.registerGlobalReceiver(PhonePayloads.FrameC2S.TYPE,
 			(payload, context) -> PhoneManager.I.onFrame(context.player(), payload.data()));
 

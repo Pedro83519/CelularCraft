@@ -17,9 +17,14 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.Map;
+
 public class CelularCraftClient implements ClientModInitializer {
 	private static KeyMapping openKey;
 	private static KeyMapping toggleKey;
+	private static KeyMapping photoKey;
+	/** Ultimo estado "celular na mao" enviado ao servidor (so em servidores com o mod). */
+	private static boolean holdSent = false;
 
 	private static final Holder<SoundEvent>[] RING = sounds(
 		SoundEvents.NOTE_BLOCK_BELL, SoundEvents.NOTE_BLOCK_CHIME, SoundEvents.NOTE_BLOCK_PLING);
@@ -58,22 +63,41 @@ public class CelularCraftClient implements ClientModInitializer {
 			category
 		));
 
+		ClientConfig.load();
+		photoKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+			"key.celularcraft.take_photo",
+			InputConstants.Type.KEYSYM,
+			GLFW.GLFW_KEY_N,
+			category
+		));
+
 		PhoneHud.register();
+		HeldPhoneRenderer.register();
 
 		// inicia a deteccao de suporte do servidor (CONNECTING) assim que o cliente entra no mundo
-		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> ServerSupport.onJoin());
+		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+			ServerSupport.onJoin();
+			holdSent = false;
+			HeldPhones.reset();
+		});
 
 		ClientPlayNetworking.registerGlobalReceiver(PhonePayloads.S2C.TYPE, (payload, context) -> {
 			Minecraft mc = context.client();
 			// o servidor respondeu: ele tem o CelularCraft (vale mesmo que o estado seja identico ao anterior)
 			ServerSupport.onServerState();
+			Map<String, Integer> before = Toasts.counts(ClientState.state);
 			if (!ClientState.set(payload.json())) return;
+			if (!(mc.screen instanceof PhoneScreen)) Toasts.onState(before, ClientState.state);
 			if (mc.screen instanceof PhoneScreen ps) ps.onState();
 			else if (mc.screen == null && ClientState.ringingIn()) mc.setScreen(PhoneHud.instance());
 			else PhoneHud.refresh();
 		});
 
 		ClientPlayNetworking.registerGlobalReceiver(PhonePayloads.FrameS2C.TYPE, (payload, context) -> PhoneVideo.onFrame(payload.data()));
+
+		ClientPlayNetworking.registerGlobalReceiver(PhonePayloads.PhotoS2C.TYPE, (payload, context) -> RemotePhotos.onReceive(payload.id(), payload.data()));
+
+		ClientPlayNetworking.registerGlobalReceiver(PhonePayloads.Held.TYPE, (payload, context) -> HeldPhones.set(payload.id(), payload.on()));
 
 		ClientPlayNetworking.registerGlobalReceiver(PhonePayloads.Sfx.TYPE, (payload, context) -> playSfx(payload.kind(), payload.variant()));
 
@@ -86,6 +110,13 @@ public class CelularCraftClient implements ClientModInitializer {
 			LocalPhone.reset();
 			PhoneHud.reset();
 			PhoneVideo.reset();
+			PhoneCamera.reset(client);
+			PhotoUpload.reset();
+			RemotePhotos.reset();
+			HeldPhones.reset();
+			Gallery.reset();
+			Toasts.reset();
+			holdSent = false;
 		});
 
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
@@ -96,6 +127,26 @@ public class CelularCraftClient implements ClientModInitializer {
 			while (toggleKey.consumeClick()) {
 				if (mc.player != null && mc.screen == null) PhoneHud.out = !PhoneHud.out;
 			}
+			while (photoKey.consumeClick()) {
+				// foto rapida: com o celular na mao (a camera esta nele) e sem nenhuma tela aberta
+				if (mc.player != null && mc.screen == null && PhoneHud.out) PhoneCamera.request(mc, false, ClientConfig.cameraTimer);
+			}
+			PhoneCamera.tick(mc);
+			PhotoUpload.tick();
+			syncHold(mc);
 		});
+	}
+
+	/** Avisa o servidor (com o mod) quando o celular e sacado ou guardado, para os outros jogadores verem. */
+	private static void syncHold(Minecraft mc) {
+		if (mc.player == null) return;
+		boolean want = PhoneHud.out;
+		if (want == holdSent) return;
+		if (ServerSupport.status() != ServerSupport.Status.SUPPORTED || !ClientPlayNetworking.canSend(PhonePayloads.C2S.TYPE)) return;
+		com.google.gson.JsonObject o = new com.google.gson.JsonObject();
+		o.addProperty("a", "hold");
+		o.addProperty("v", want);
+		ClientPlayNetworking.send(new PhonePayloads.C2S(o.toString()));
+		holdSent = want;
 	}
 }

@@ -47,7 +47,7 @@ public final class PhoneVideo {
 	 * NativeImage -> bytes PNG. O 1.21.11 nao tem mais NativeImage.asByteArray(); a API publica que sobrou para PNG e
 	 * writeToFile(Path), entao o quadro (96 px, poucos KB) passa por um arquivo temporario que e apagado em seguida.
 	 */
-	private static byte[] encodePng(NativeImage image) throws IOException {
+	static byte[] encodePng(NativeImage image) throws IOException {
 		Path tmp = Files.createTempFile("celularcraft_frame", ".png");
 		try {
 			image.writeToFile(tmp);

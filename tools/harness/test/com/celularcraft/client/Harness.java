@@ -374,10 +374,16 @@ public class Harness {
 		int p2 = pass - p1, f2 = fail - f1;
 		CosHarness.run();
 		int p3 = pass - p1 - p2, f3 = fail - f1 - f2;
+		PhotoHarness.run();
+		int p4 = pass - p1 - p2 - p3, f4 = fail - f1 - f2 - f3;
+		ClientHarness31.run();
+		int p5 = pass - p1 - p2 - p3 - p4, f5 = fail - f1 - f2 - f3 - f4;
 		System.out.println("\nRESUMO POR BLOCO (stubs, sem o jogo real):");
 		System.out.println("  servidor (PhoneManager):     " + p1 + " ok, " + f1 + " falhas");
 		System.out.println("  cliente (ServerSupport/Local): " + p2 + " ok, " + f2 + " falhas");
 		System.out.println("  cosmeticos/identidade:       " + p3 + " ok, " + f3 + " falhas");
+		System.out.println("  3.1 fotos/perfil/mao (servidor): " + p4 + " ok, " + f4 + " falhas");
+		System.out.println("  3.1 cliente (galeria/geometria/perfil local): " + p5 + " ok, " + f5 + " falhas");
 		System.out.println("RESULTADO: " + pass + " ok, " + fail + " falhas");
 		System.exit(fail == 0 ? 0 : 1);
 	}
