@@ -1,0 +1,19 @@
+# Arquivos REMOVIDOS/MOVIDOS em versoes anteriores. O build falha se algum ainda existir no repositorio.
+# Formato: caminho relativo a raiz do repositorio  # motivo.   Linhas em branco e comecando com # sao ignoradas.
+# Cada vez que um arquivo for movido ou apagado, acrescente-o aqui: e o registro de migracao que impede restos de
+# versoes antigas (um ZIP extraido por cima do repositorio nao apaga nada).
+#
+# --- 3.2.0: logica compartilhada foi para common/src/main/ (mesmos nomes de classe, mesmo pacote)
+src/main/java/com/celularcraft/PhoneManager.java                 # agora common/src/main/java/com/celularcraft/PhoneManager.java
+src/main/java/com/celularcraft/PhoneData.java                    # agora em common/
+src/main/java/com/celularcraft/cosmetics/Catalog.java            # agora em common/
+src/main/java/com/celularcraft/cosmetics/Limits.java             # agora em common/
+src/main/java/com/celularcraft/cosmetics/Slot.java               # agora em common/ (com SPECIAL)
+src/main/java/com/celularcraft/cosmetics/Shapes.java             # agora em common/
+src/main/java/com/celularcraft/voice/Voice.java                  # agora em common/ (fachada sem Fabric)
+src/main/java/com/celularcraft/voice/PhoneVoicePlugin.java       # agora em common/
+src/main/resources/data/celularcraft/cosmetics/catalog.json      # agora em common/src/main/resources/
+# --- 3.2.0: substituidos por outro nome
+src/main/java/com/celularcraft/PhonePayloads.java                # substituido por CelularPayload + common/Protocol (canal unico celularcraft:main)
+src/main/java/com/celularcraft/cosmetics/Fx.java                 # substituido por common/cosmetics/FxEngine (+ Shapes)
+tools/harness/stubs/com/celularcraft/voice/Voice.java            # stub antigo: o harness agora compila a Voice real de common/

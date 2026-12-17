@@ -21,6 +21,11 @@ sourceSets {
 	}
 }
 
+// Guarda de separacao: falha o build (com a lista do que apagar) se houver copia de arquivo de common/ em src/, arquivo obsoleto
+// (gradle/obsolete-files.txt) ou plataforma dentro de common/. NAO ha duplicatesStrategy: duplicata e erro, nunca e escondida.
+ext.separationModuleDirs = ['java:src/main/java', 'java:src/client/java', 'resources:src/main/resources', 'resources:src/client/resources']
+apply from: 'gradle/source-separation.gradle'
+
 loom {
 	splitEnvironmentSourceSets()
 

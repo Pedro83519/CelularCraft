@@ -10,6 +10,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 GSON="${GSON:-/opt/gradle-8.14.3/lib/gson-2.10.jar}"
 [ -f "$GSON" ] || { echo "ERRO: gson nao encontrado em $GSON (defina GSON=/caminho/gson.jar)" >&2; exit 2; }
+bash "$ROOT/tools/check-separation.sh" "$ROOT" || { echo "Separacao violada: os testes NAO foram executados." >&2; exit 1; }
 OUT="$(mktemp -d)"
 LOG="$OUT/javac.log"
 trap 'rm -rf "$OUT"' EXIT
@@ -17,7 +18,7 @@ Z="$ROOT/src"
 M="$Z/main/java/com/celularcraft"
 {
   find "$HERE/stubs" "$HERE/test" "$ROOT/common/src/main/java" -name '*.java'
-  for f in FabricHost CelularPayload; do echo "$M/$f.java"; done
+  for f in FabricHost CelularPayload CelularCraft; do echo "$M/$f.java"; done
   for f in ClientState LocalPhone ServerSupport ClientNet Theme PhotoStore PhoneGeometry ClientConfig; do echo "$Z/client/java/com/celularcraft/client/$f.java"; done
 } > "$OUT/sources.txt"
 mkdir -p "$OUT/classes"

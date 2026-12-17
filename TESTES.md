@@ -5,7 +5,7 @@ Tres categorias, que NAO se misturam:
 | Categoria | O que e | Situacao nesta versao |
 |---|---|---|
 | **Build real (Gradle)** | `./gradlew build` do mod e de `paper-plugin/` | **NAO executado** (sem acesso aos repositorios). So o seu GitHub Actions confirma. |
-| **Testes com stubs** | `tools/harness/run.sh`: codigo real de `common/`, `FabricHost`, `ServerProtocol` e de parte do cliente contra substitutos minimos; `tools/harness/paper-check.sh` | **381 verificacoes, 0 falhas** (tabela abaixo). Prova a LOGICA, nao o jogo, nem o Fabric/Paper reais. |
+| **Testes com stubs** | `tools/harness/run.sh`: codigo real de `common/`, `FabricHost`, `ServerProtocol` e de parte do cliente contra substitutos minimos; `tools/harness/paper-check.sh` | **394 verificacoes, 0 falhas** (tabela abaixo) + **16 do guarda de separacao** (`separation-test.sh`). Prova a LOGICA, nao o jogo, nem o Fabric/Paper reais. |
 | **Testes reais no Minecraft/Paper/SVC** | Cliente + servidor + Simple Voice Chat de verdade | **Nenhum foi executado.** Tudo marcado NAO TESTADO precisa ser conferido por voce. |
 
 **Compilacao:** nem o mod nem o plugin foram compilados aqui; **por isso nao ha .jar**. Alem dos stubs foram feitas: checagem de sintaxe de todos os fontes (`javac` so com parse),
@@ -22,11 +22,17 @@ Nada disso verifica as assinaturas REAIS do Minecraft, Fabric ou Paper: se um st
 | 3.1 cliente (galeria, geometria, perfil local) | 34 |
 | 3.2 colecoes de criadores e pacotes (`CreatorHarness`) | 38 |
 | 3.2 protocolo (`ProtoHarness`: handshake, versoes, fragmentacao, limites, reconexao, **F_VOICE so com a voz operante**) | 49 |
-| **Total** | **381 ok, 0 falhas** (67+47+90+56+34+38+49) |
+| 3.2 rev3: **entrypoint Fabric** (`CelularCraft.java` REAL sobre stubs do Fabric: payload C2S/S2C, receptor, SERVER_STARTED/STOPPING, tique, JOIN/DISCONNECT, handshake, jogador sem mod, voz) | 13 |
+| **Total** | **394 ok, 0 falhas** (67+47+90+56+34+38+49+13) |
 
-Observacao: o bloco de cosmeticos inclui 3 verificacoes que dependem do `openssl` (sem ele, SKIP e o total cai para 378). A numeracao antiga (282 x 192) era uma contagem parcial: 192 = 63+41+88 (sem os blocos da 3.1) e 282 = 192+56+34; a partir daqui vale a tabela acima, gerada pelo proprio harness.
+Observacao: o bloco de cosmeticos inclui 3 verificacoes que dependem do `openssl` (sem ele, SKIP e o total cai para 391). A numeracao antiga (282 x 192) era uma contagem parcial: 192 = 63+41+88 (sem os blocos da 3.1) e 282 = 192+56+34; a partir daqui vale a tabela acima, gerada pelo proprio harness.
 
-**Mudancas desta revisao (rev2) no proprio conjunto de testes:**
+**Mudancas da rev3 (falha do Actions #18: classes/recursos duplicados):**
+- **Causa**: restos da 3.1 em `src/main/` ao lado do `common/` (ZIP extraido por cima do repositorio antigo). Reproduzido aqui sobre um clone do seu repositorio: javac acusa exatamente as 8 classes duplicadas e o `catalog.json` duplicado. Ver `MIGRACAO-3.2.md`.
+- **Guarda de separacao testado com Gradle 8.14.3 real** (`tools/harness/separation-test.sh`, 16 verificacoes, so a tarefa `verifySourceSeparation` num projeto temporario sobre os arquivos REAIS; tambem com cache de configuracao ligado, como o `gradle.properties` do mod): projeto limpo passa (mod, plugin e script bash); restos da 3.1 -> falha listando os arquivos; copia de `Protocol.java` em `src/main`, copia em `src/client`, recurso duplicado, `common/` importando `net.minecraft`/`org.bukkit`, copia de `Host.java` no plugin -> falham; o script `tools/check-separation.sh` (bash puro) concorda com o Gradle.
+- `run.sh` e `paper-check.sh` rodam `check-separation.sh` ANTES de compilar (antes o harness compilava uma lista explicita e nao enxergava restos em `src/main/`). Removido o stub antigo `tools/harness/stubs/com/celularcraft/voice/Voice.java` e o stub de `CelularCraft`: agora o `CelularCraft.java` real compila e e executado no harness contra o `common/` atual (13 verificacoes novas, `EntrypointHarness`). Os stubs novos do Fabric (`ModInitializer`, `Event`, `ServerLifecycleEvents`, `ServerTickEvents`, `PayloadTypeRegistry`, `ServerPlayConnectionEvents`, `ServerPlayNetworking.registerGlobalReceiver`) reproduzem as formas da API do Fabric a partir da memoria/documentacao: **nao sao a API real**.
+
+**Mudancas da rev2 (continuam valendo) no proprio conjunto de testes:**
 - `run.sh` e `paper-check.sh` nao ignoram mais erros do `javac` (antes havia `|| true`): preservam o codigo de saida real, abortam em erro de compilacao e so imprimem sucesso se compilou e os testes passaram. Provado por injecao de um arquivo com erro de tipo (ambos sairam com codigo 1 e sem linha de "RESULTADO"/"OK") e com o gson ausente (codigo 2). Durante isso foi achado e corrigido um erro na primeira versao do conserto (o codigo de saida era perdido dentro de um `if !`).
 - Removidas 3 verificacoes que **sempre passavam** (`... || true` e `check(..., true)`): duas viraram asserções reais (exatamente um grupo visivel para A e B; aviso "Bob nao esta conectado ao Simple Voice Chat" a quem ligou) e uma, redundante, foi removida.
 - 7 verificacoes novas de voz: com o SVC presente mas a integracao falha, registrada sem servidor de voz iniciado, servidor de voz parado, ponte indisponivel -> **sem `F_VOICE`**; com servidor de voz iniciado (usando a classe real `PhoneVoicePlugin` e os eventos Started/Stopped simulados) e com ponte disponivel -> `F_VOICE`. Teste de mutacao: voltando o codigo a anunciar `F_VOICE` pela mera presenca do SVC, 5 desses testes falham (378 ok, 5 falhas, saida 1).
@@ -46,6 +52,7 @@ Legenda: **STUBS** = verificado nos testes com stubs; **NAO TESTADO** = so o jog
 | Cliente: CONNECTING→SUPPORTED/UNSUPPORTED/INCOMPATIBLE/FAILED, WELCOME tardio, retentativas | STUBS |
 | Colecoes de criadores: rotulo Fan-made, nunca "Oficial"; formas distintas por posicao; custo de particulas; alternancia `particle`/`particle2`; ids forjados recusados; digest do catalogo | STUBS |
 | Pacotes: forma invalida, particula desconhecida, nome "oficial" sem assinatura, pacote malformado/enorme | STUBS |
+| Separacao common/Fabric/Paper (duplicatas, obsoletos, plataforma em `common/`) | Gradle REAL (so a tarefa do guarda) + bash; 16 verificacoes |
 | Plugin Paper: tipos coerentes com os stubs do Bukkit (`paper-check.sh`; achou e corrigiu o conflito de nome `Player` x `Host.Player`) | STUBS (NAO e a API real do Paper) |
 | **Compilacao real do mod e do plugin** (Fabric API 0.141.7, MC 1.21.11, paper-api 1.21.11) | **NAO TESTADO** |
 | **Inicializacao do mod e do plugin** em jogo/servidor reais | **NAO TESTADO** |

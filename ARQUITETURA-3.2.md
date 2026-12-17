@@ -9,6 +9,13 @@ CelularCraft/
   paper-plugin/              build Gradle independente; CelularCraftPlugin, PaperHost (Host -> Bukkit), VoiceHook (Simple Voice Chat)
 ```
 
+## Regras de separacao (verificadas pelo build)
+`common/src/main/` e a **unica** fonte das classes e recursos compartilhados; `src/main/java/` tem so o entrypoint e adaptadores Fabric (`CelularCraft`, `FabricHost`, `CelularPayload`);
+`paper-plugin/src/` tem so o plugin e adaptadores Paper; recursos nao se repetem entre `src/main/resources/` e `common/src/main/resources/`. Duplicata, arquivo listado em `gradle/obsolete-files.txt` ou import de plataforma
+em `common/` **falham o build** (`gradle/source-separation.gradle`, `tools/check-separation.sh`); `duplicatesStrategy` nao e usado. Detalhes e a tabela completa: `MIGRACAO-3.2.md`.
+Adaptador x contrato: `FabricHost implements Host` e `FabricHost.FPlayer implements Host.Player` (record sobre `ServerPlayer`); nenhum tipo do Minecraft atravessa a interface `Host`, e `CelularCraft` so chama o contrato atual
+(`Voice.setLoaded`, `PhoneManager.I.onServerStart(Host)`, `onServerStop()`, `onJoin/onLeave(Host.Player)`).
+
 ## Decisoes
 - **Um nucleo, duas plataformas.** Toda a regra do celular mora em `common/` e conversa com a plataforma pela interface `Host`
   (jogadores, posicao, envio de bytes, particulas, pasta de dados). `FabricHost` e `PaperHost` sao os adaptadores; assim servidor Fabric e Paper se comportam igual e o

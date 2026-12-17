@@ -11,8 +11,10 @@ permissions:
   contents: read
 
 jobs:
-  # 1) Valida OS DOIS Gradle Wrappers (raiz = mod Fabric; paper-plugin/ = plugin). A acao confere todos os
-  #    gradle-wrapper.jar do repositorio contra os checksums oficiais; o passo extra garante que os dois existem.
+  # 1) Valida OS DOIS Gradle Wrappers (raiz = mod Fabric; paper-plugin/ = plugin) e a SEPARACAO common/Fabric/Paper.
+  #    A acao confere todos os gradle-wrapper.jar do repositorio contra os checksums oficiais; o passo extra garante que os dois
+  #    existem. A separacao falha cedo, com a lista de arquivos a apagar, se restarem copias antigas de classes/recursos de
+  #    common/ em src/ (o que causa "duplicate class" no compileJava) ou arquivos listados em gradle/obsolete-files.txt.
   validate-wrappers:
     runs-on: ubuntu-24.04
     steps:
@@ -26,6 +28,9 @@ jobs:
 
       - name: Validate Gradle wrappers (root and paper-plugin)
         uses: gradle/actions/wrapper-validation@v6
+
+      - name: Validate common/Fabric/Paper separation (no duplicates, no obsolete files)
+        run: bash tools/check-separation.sh
 
   # 2) Mod Fabric (cliente). Independente do plugin: se o plugin falhar, o artifact do mod continua disponivel.
   build-mod:
@@ -56,6 +61,10 @@ jobs:
           for j in "${mods[@]}"; do
             unzip -l "$j" | grep -q ' fabric.mod.json$' || { echo "::error::$j sem fabric.mod.json"; exit 1; }
             unzip -l "$j" | grep -q 'com/celularcraft/CelularCraft.class' || { echo "::error::$j sem a classe principal"; exit 1; }
+            unzip -l "$j" | grep -q 'com/celularcraft/PhoneManager.class' || { echo "::error::$j sem o nucleo common (PhoneManager)"; exit 1; }
+            unzip -l "$j" | grep -q 'data/celularcraft/cosmetics/catalog.json' || { echo "::error::$j sem catalog.json"; exit 1; }
+            dups="$(unzip -Z1 "$j" | sort | uniq -d)"
+            [ -z "$dups" ] || { echo "::error::entradas duplicadas em $j:"; echo "$dups"; exit 1; }
             echo "OK: $j"
           done
 
@@ -95,6 +104,11 @@ jobs:
           for j in "${jars[@]}"; do
             unzip -l "$j" | grep -q ' plugin.yml$' || { echo "::error::$j sem plugin.yml"; exit 1; }
             unzip -l "$j" | grep -q 'com/celularcraft/paper/CelularCraftPlugin.class' || { echo "::error::$j sem a classe principal"; exit 1; }
+            unzip -l "$j" | grep -q 'com/celularcraft/PhoneManager.class' || { echo "::error::$j sem o nucleo common (PhoneManager)"; exit 1; }
+            unzip -l "$j" | grep -q 'data/celularcraft/cosmetics/catalog.json' || { echo "::error::$j sem catalog.json"; exit 1; }
+            ! unzip -l "$j" | grep -q 'net/fabricmc\|net/minecraft/' || { echo "::error::$j contem classes de Fabric/Minecraft"; exit 1; }
+            dups="$(unzip -Z1 "$j" | sort | uniq -d)"
+            [ -z "$dups" ] || { echo "::error::entradas duplicadas em $j:"; echo "$dups"; exit 1; }
             echo "OK: $j"
           done
 

@@ -422,6 +422,8 @@ public class Harness {
 		int p6 = pass - p1 - p2 - p3 - p4 - p5, f6 = fail - f1 - f2 - f3 - f4 - f5;
 		ProtoHarness.run();
 		int p7 = pass - p1 - p2 - p3 - p4 - p5 - p6, f7 = fail - f1 - f2 - f3 - f4 - f5 - f6;
+		EntrypointHarness.run();
+		int p8 = pass - p1 - p2 - p3 - p4 - p5 - p6 - p7, f8 = fail - f1 - f2 - f3 - f4 - f5 - f6 - f7;
 		System.out.println("\nRESUMO POR BLOCO (stubs, sem o jogo real):");
 		System.out.println("  servidor (PhoneManager):     " + p1 + " ok, " + f1 + " falhas");
 		System.out.println("  cliente (ServerSupport/Local): " + p2 + " ok, " + f2 + " falhas");
@@ -430,6 +432,7 @@ public class Harness {
 		System.out.println("  3.1 cliente (galeria/geometria/perfil local): " + p5 + " ok, " + f5 + " falhas");
 		System.out.println("  3.2 colecoes de criadores/pacotes (servidor): " + p6 + " ok, " + f6 + " falhas");
 		System.out.println("  3.2 protocolo (handshake/fragmentacao/limites): " + p7 + " ok, " + f7 + " falhas");
+		System.out.println("  3.2.1 entrypoint Fabric (CelularCraft.java real): " + p8 + " ok, " + f8 + " falhas");
 		System.out.println("RESULTADO: " + pass + " ok, " + fail + " falhas");
 		System.exit(fail == 0 ? 0 : 1);
 	}

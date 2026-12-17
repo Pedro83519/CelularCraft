@@ -15,5 +15,8 @@ Limite importante: se uma classe real do Minecraft tiver assinatura diferente do
 3.2.0: `paper-check.sh` compila `common/` + `paper-plugin/` contra `paperstubs/` (Bukkit/Paper escritos a mao com SO as assinaturas usadas).
 Isso so prova coerencia interna dos tipos; o `paper-api` real (1.21.11-R0.1-SNAPSHOT) nao esteve disponivel neste ambiente.
 
+rev3: run.sh e paper-check.sh rodam antes tools/check-separation.sh (falha se houver copias antigas de common/ em src/). separation-test.sh testa esse guarda
+com um Gradle local real (so a tarefa verifySourceSeparation; NAO e o build do mod). O CelularCraft.java real agora e compilado e executado contra stubs do Fabric.
+
 Codigos de saida: run.sh e paper-check.sh devolvem 0 SOMENTE se o javac compilou tudo e (no run.sh) todos os testes passaram.
 Erro de compilacao => codigo real do javac (!= 0) e nenhum "sucesso" e impresso; gson ausente => 2; teste falho => 1.

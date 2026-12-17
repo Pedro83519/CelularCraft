@@ -23,6 +23,12 @@ sourceSets {
 	}
 }
 
+// Guarda de separacao (ver ../gradle/source-separation.gradle): nada de copias de common/ aqui, common/ sem plataforma.
+ext.separationCommonDir = '../common/src/main'
+ext.separationRepoRoot = '..'
+ext.separationModuleDirs = ['java:src/main/java', 'resources:src/main/resources']
+apply from: '../gradle/source-separation.gradle'
+
 processResources {
 	def v = project.version
 	inputs.property 'version', v

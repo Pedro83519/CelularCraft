@@ -1,0 +1,131 @@
+// Guarda de separacao common / Fabric / Paper. Aplicado pelo build do mod (raiz) e pelo do plugin (paper-plugin/).
+//
+// Regras (falha o build com a lista exata de arquivos a apagar; NAO usa duplicatesStrategy, que so esconderia o problema):
+//   1. common/src/main e a UNICA fonte das classes e dos recursos compartilhados: nenhum arquivo de codigo ou de recursos
+//      do modulo (mod ou plugin) pode ter o MESMO caminho de um arquivo de common/ (caminho = nome completo da classe).
+//   2. common/ e Java puro: nao pode importar Minecraft, Mojang, Fabric, Bukkit, Paper nem Adventure.
+//   3. Nenhum arquivo listado em gradle/obsolete-files.txt (arquivos removidos/movidos em versoes anteriores) pode existir.
+//
+// Por que existe: um ZIP extraido por cima de um repositorio NAO apaga os arquivos que mudaram de lugar. As copias antigas
+// ficavam em src/main/ junto das novas de common/ e o Gradle falhava com "duplicate class" / recurso duplicado.
+//
+// Uso (antes do apply):
+//   ext.separationCommonDir  = 'common/src/main'                         // opcional; padrao 'common/src/main'
+//   ext.separationModuleDirs = ['java:src/main/java', 'resources:src/main/resources']   // tipo:diretorio (relativo ao projeto)
+//   ext.separationRepoRoot   = '.'                                       // opcional; raiz do repositorio (o plugin usa '..')
+
+abstract class VerifySourceSeparation extends DefaultTask {
+	/** Diretorio absoluto de common/src/main (contem java/ e resources/). */
+	@Input
+	abstract Property<String> getCommonDir()
+
+	/** Entradas "tipo:caminho-absoluto", com tipo = java ou resources. */
+	@Input
+	abstract ListProperty<String> getModuleDirs()
+
+	/** Raiz do repositorio (onde fica gradle/obsolete-files.txt). */
+	@Input
+	abstract Property<String> getRepoRoot()
+
+	/** Raiz do projeto (so para mostrar caminhos relativos). */
+	@Input
+	abstract Property<String> getProjectRoot()
+
+	/** Nome do modulo, so para a mensagem. */
+	@Input
+	abstract Property<String> getModuleName()
+
+	private static final List<String> FORBIDDEN = ['net.minecraft', 'com.mojang', 'net.fabricmc', 'org.bukkit', 'io.papermc',
+		'net.kyori', 'com.destroystokyo', 'org.spigotmc', 'net.md_5']
+
+	@TaskAction
+	void verify() {
+		java.nio.file.Path common = java.nio.file.Paths.get(commonDir.get())
+		java.nio.file.Path root = java.nio.file.Paths.get(projectRoot.get())
+		List<String> problems = []
+
+		// 1) caminhos duplicados
+		for (String entry : moduleDirs.get()) {
+			int i = entry.indexOf(':')
+			String kind = entry.substring(0, i)
+			java.nio.file.Path mod = java.nio.file.Paths.get(entry.substring(i + 1))
+			java.nio.file.Path shared = common.resolve(kind)
+			if (!java.nio.file.Files.isDirectory(mod)) continue
+			java.nio.file.Files.walk(mod).withCloseable { stream ->
+				stream.filter { java.nio.file.Files.isRegularFile(it) }.sorted().forEach { f ->
+					java.nio.file.Path rel = mod.relativize(f)
+					if (java.nio.file.Files.isRegularFile(shared.resolve(rel.toString()))) {
+						problems << ("DUPLICADO (${kind}): ${root.relativize(f).toString().replace('\\', '/')} repete ${root.relativize(shared.resolve(rel.toString())).toString().replace('\\', '/')}".toString())
+					}
+				}
+			}
+		}
+
+		// 2) common/ nao pode depender de plataforma
+		java.nio.file.Path commonJava = common.resolve('java')
+		if (java.nio.file.Files.isDirectory(commonJava)) {
+			java.nio.file.Files.walk(commonJava).withCloseable { stream ->
+				stream.filter { it.toString().endsWith('.java') }.sorted().forEach { f ->
+					int n = 0
+					for (String line : java.nio.file.Files.readAllLines(f, java.nio.charset.StandardCharsets.UTF_8)) {
+						n++
+						String t = line.trim()
+						if (!t.startsWith('import ')) continue
+						String imp = t.substring(7).replaceFirst('^static\\s+', '')
+						if (FORBIDDEN.any { imp.startsWith(it + '.') }) {
+							problems << ("PLATAFORMA EM common/: ${commonJava.relativize(f)}:${n} importa ${imp.replace(';', '')}".toString())
+						}
+					}
+				}
+			}
+		}
+
+		// 3) arquivos obsoletos
+		java.nio.file.Path repo = java.nio.file.Paths.get(repoRoot.get())
+		java.nio.file.Path list = repo.resolve('gradle/obsolete-files.txt')
+		if (java.nio.file.Files.isRegularFile(list)) {
+			for (String line : java.nio.file.Files.readAllLines(list, java.nio.charset.StandardCharsets.UTF_8)) {
+				String t = line.trim()
+				if (t.isEmpty() || t.startsWith('#')) continue
+				int h = t.indexOf('#')
+				String path = (h >= 0 ? t.substring(0, h) : t).trim()
+				String why = h >= 0 ? t.substring(h + 1).trim() : ''
+				boolean jaDuplicado = problems.any { it.startsWith('DUPLICADO') && it.contains(' ' + path + ' repete ') }
+				if (!path.isEmpty() && !jaDuplicado && java.nio.file.Files.exists(repo.resolve(path))) {
+					problems << ("OBSOLETO: ${path} nao deve existir mais (${why})".toString())
+				}
+			}
+		}
+
+		if (!problems.isEmpty()) {
+			throw new GradleException(
+				"Separacao common/${moduleName.get()} violada (${problems.size()} problema(s)):\n  - " + problems.join('\n  - ') +
+				"\n\nCorrecao: common/ e a unica fonte das classes e recursos compartilhados. Apague do repositorio os arquivos listados como" +
+				" DUPLICADO ou OBSOLETO (sao restos de versoes antigas; veja MIGRACAO-3.2.md) e mantenha common/ sem imports de Minecraft/Fabric/Bukkit.")
+		}
+		logger.lifecycle("Separacao common/${moduleName.get()}: OK (sem duplicatas, common/ sem dependencia de plataforma)")
+	}
+}
+
+def sepCommon = project.ext.has('separationCommonDir') ? project.ext.separationCommonDir : 'common/src/main'
+def sepDirs = project.ext.has('separationModuleDirs') ? project.ext.separationModuleDirs : ['java:src/main/java', 'resources:src/main/resources']
+
+def sepRepo = project.ext.has('separationRepoRoot') ? project.ext.separationRepoRoot : '.'
+
+def verifyTask = tasks.register('verifySourceSeparation', VerifySourceSeparation) {
+	group = 'verification'
+	description = 'Falha se houver classes/recursos duplicados entre este modulo e common/, ou plataforma dentro de common/.'
+	commonDir = layout.projectDirectory.dir(sepCommon).asFile.absolutePath
+	projectRoot = layout.projectDirectory.asFile.absolutePath
+	repoRoot = layout.projectDirectory.dir(sepRepo).asFile.absolutePath
+	moduleName = project.name
+	moduleDirs = sepDirs.collect { String e ->
+		int i = e.indexOf(':')
+		e.substring(0, i) + ':' + layout.projectDirectory.dir(e.substring(i + 1)).asFile.absolutePath
+	}
+}
+
+// Roda ANTES de qualquer compilacao/processamento de recursos, para o erro claro aparecer antes do "duplicate class".
+tasks.matching { it.name in ['compileJava', 'compileClientJava', 'processResources', 'processClientResources'] }.configureEach {
+	dependsOn verifyTask
+}
