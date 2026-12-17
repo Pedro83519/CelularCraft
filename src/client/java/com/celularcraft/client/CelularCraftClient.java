@@ -1,7 +1,9 @@
 package com.celularcraft.client;
 
 import com.celularcraft.CelularCraft;
-import com.celularcraft.PhonePayloads;
+import com.celularcraft.ClientProtocol;
+import com.celularcraft.CelularPayload;
+import com.celularcraft.Protocol;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -81,25 +83,10 @@ public class CelularCraftClient implements ClientModInitializer {
 			HeldPhones.reset();
 		});
 
-		ClientPlayNetworking.registerGlobalReceiver(PhonePayloads.S2C.TYPE, (payload, context) -> {
-			Minecraft mc = context.client();
-			// o servidor respondeu: ele tem o CelularCraft (vale mesmo que o estado seja identico ao anterior)
-			ServerSupport.onServerState();
-			Map<String, Integer> before = Toasts.counts(ClientState.state);
-			if (!ClientState.set(payload.json())) return;
-			if (!(mc.screen instanceof PhoneScreen)) Toasts.onState(before, ClientState.state);
-			if (mc.screen instanceof PhoneScreen ps) ps.onState();
-			else if (mc.screen == null && ClientState.ringingIn()) mc.setScreen(PhoneHud.instance());
-			else PhoneHud.refresh();
-		});
-
-		ClientPlayNetworking.registerGlobalReceiver(PhonePayloads.FrameS2C.TYPE, (payload, context) -> PhoneVideo.onFrame(payload.data()));
-
-		ClientPlayNetworking.registerGlobalReceiver(PhonePayloads.PhotoS2C.TYPE, (payload, context) -> RemotePhotos.onReceive(payload.id(), payload.data()));
-
-		ClientPlayNetworking.registerGlobalReceiver(PhonePayloads.Held.TYPE, (payload, context) -> HeldPhones.set(payload.id(), payload.on()));
-
-		ClientPlayNetworking.registerGlobalReceiver(PhonePayloads.Sfx.TYPE, (payload, context) -> playSfx(payload.kind(), payload.variant()));
+		// Um unico canal (celularcraft:main). Quadros fora do handshake (WELCOME) so sao aceitos se o servidor
+		// ja provou suporte; o ClientProtocol valida e remonta os fragmentos.
+		ClientPlayNetworking.registerGlobalReceiver(CelularPayload.TYPE,
+			(payload, context) -> ClientNet.receive(payload.data(), new NetListener(context.client())));
 
 		// servidores sem o mod: mensagens privadas via /msg
 		ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> overlay || !LocalPhone.onGameMessage(message));
@@ -137,16 +124,61 @@ public class CelularCraftClient implements ClientModInitializer {
 		});
 	}
 
-	/** Avisa o servidor (com o mod) quando o celular e sacado ou guardado, para os outros jogadores verem. */
+	/** Eventos do servidor, na thread do cliente. */
+	private record NetListener(Minecraft mc) implements ClientProtocol.Listener {
+		@Override
+		public void welcome(Protocol.Welcome w) {
+			ServerSupport.onWelcome(w);
+		}
+
+		@Override
+		public void incompat(Protocol.Incompat i) {
+			ServerSupport.onIncompat(i);
+		}
+
+		@Override
+		public void json(String json) {
+			if (ServerSupport.status() == ServerSupport.Status.INCOMPATIBLE) return;
+			// o servidor respondeu: ele tem o CelularCraft (vale mesmo que o estado seja identico ao anterior)
+			ServerSupport.onServerState();
+			Map<String, Integer> before = Toasts.counts(ClientState.state);
+			if (!ClientState.set(json)) return;
+			if (!(mc.screen instanceof PhoneScreen)) Toasts.onState(before, ClientState.state);
+			if (mc.screen instanceof PhoneScreen ps) ps.onState();
+			else if (mc.screen == null && ClientState.ringingIn()) mc.setScreen(PhoneHud.instance());
+			else PhoneHud.refresh();
+		}
+
+		@Override
+		public void sfx(int kind, int variant) {
+			if (ServerSupport.status() == ServerSupport.Status.SUPPORTED) playSfx(kind, variant);
+		}
+
+		@Override
+		public void frame(byte[] png) {
+			if (ServerSupport.status() == ServerSupport.Status.SUPPORTED) PhoneVideo.onFrame(png);
+		}
+
+		@Override
+		public void photo(String id, byte[] png) {
+			if (ServerSupport.status() == ServerSupport.Status.SUPPORTED) RemotePhotos.onReceive(id, png);
+		}
+
+		@Override
+		public void held(String id, boolean on) {
+			if (ServerSupport.status() == ServerSupport.Status.SUPPORTED) HeldPhones.set(id, on);
+		}
+	}
+
+	/** Avisa o servidor (com o CelularCraft) quando o celular e sacado ou guardado, para os outros jogadores verem. */
 	private static void syncHold(Minecraft mc) {
 		if (mc.player == null) return;
 		boolean want = PhoneHud.out;
 		if (want == holdSent) return;
-		if (ServerSupport.status() != ServerSupport.Status.SUPPORTED || !ClientPlayNetworking.canSend(PhonePayloads.C2S.TYPE)) return;
+		if (ServerSupport.status() != ServerSupport.Status.SUPPORTED || !ServerSupport.hasFeature(Protocol.F_HELD)) return;
 		com.google.gson.JsonObject o = new com.google.gson.JsonObject();
 		o.addProperty("a", "hold");
 		o.addProperty("v", want);
-		ClientPlayNetworking.send(new PhonePayloads.C2S(o.toString()));
-		holdSent = want;
+		if (ClientNet.sendJson(o.toString())) holdSent = want;
 	}
 }

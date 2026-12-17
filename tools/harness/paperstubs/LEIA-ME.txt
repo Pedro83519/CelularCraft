@@ -1,0 +1,1 @@
+STUBS minimos da API Bukkit/Paper: servem so para checar a coerencia de tipos do codigo do plugin; NAO sao a API real (o build real e feito pelo Gradle com paper-api).

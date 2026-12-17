@@ -1,7 +1,7 @@
 package com.celularcraft.client;
 
 import com.celularcraft.CelularCraft;
-import com.celularcraft.PhonePayloads;
+import com.celularcraft.Protocol;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -109,8 +109,8 @@ public final class PhoneCamera {
 		waitTicks = 0;
 		int w = Math.max(1, mc.getWindow().getWidth()), h = Math.max(1, mc.getWindow().getHeight());
 		int f = Math.max(1, Math.round(w / (float) TARGET_WIDTH));
-		f = Math.max(f, (int) Math.ceil(w / (double) PhonePayloads.MAX_PHOTO_SIDE));
-		f = Math.max(f, (int) Math.ceil(h / (double) PhonePayloads.MAX_PHOTO_SIDE));
+		f = Math.max(f, (int) Math.ceil(w / (double) Protocol.MAX_PHOTO_SIDE));
+		f = Math.max(f, (int) Math.ceil(h / (double) Protocol.MAX_PHOTO_SIDE));
 		factor = Math.max(f, factor);   // numa nova tentativa so aumenta
 		try {
 			Screenshot.takeScreenshot(mc.getMainRenderTarget(), factor, image -> {
@@ -144,7 +144,7 @@ public final class PhoneCamera {
 			cancel(mc, "Nao foi possivel gerar a foto");
 			return;
 		}
-		if (data.length > PhonePayloads.MAX_PHOTO_BYTES) {
+		if (data.length > Protocol.MAX_PHOTO_BYTES) {
 			if (attempt < 3) {
 				attempt++;
 				factor++;
@@ -156,7 +156,7 @@ public final class PhoneCamera {
 			}
 			return;
 		}
-		if (!PhonePayloads.validPhoto(data)) {
+		if (!Protocol.validPhoto(data)) {
 			cancel(mc, "A imagem gerada e invalida");
 			return;
 		}

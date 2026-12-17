@@ -80,6 +80,12 @@ public final class ClientState {
 		return state.has("cos") && state.get("cos").isJsonObject() ? state.getAsJsonObject("cos") : new JsonObject();
 	}
 
+	/** O catalogo de cosmeticos do servidor e igual ao deste cliente? (false = faltam pacotes de um dos lados.) */
+	public static boolean catalogMatches() {
+		if (!state.has("catd")) return true;   // servidor mais antigo: nao sabemos, nao alarma
+		return state.get("catd").getAsString().equals(com.celularcraft.cosmetics.Catalog.get().digest());
+	}
+
 	public static String me() {
 		return state.has("me") ? state.get("me").getAsString() : "";
 	}

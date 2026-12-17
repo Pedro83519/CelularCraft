@@ -1,9 +1,8 @@
 package com.celularcraft.client;
 
 import com.celularcraft.CelularCraft;
-import com.celularcraft.PhonePayloads;
+import com.celularcraft.Protocol;
 import com.google.gson.JsonObject;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.GuiGraphics;
@@ -68,7 +67,8 @@ public final class PhoneVideo {
 	public static boolean streaming() {
 		JsonObject c = ClientState.call();
 		return c != null && c.get("video").getAsBoolean() && "active".equals(c.get("s").getAsString())
-			&& c.get("cam").getAsBoolean() && !failed && ClientPlayNetworking.canSend(PhonePayloads.FrameC2S.TYPE);
+			&& c.get("cam").getAsBoolean() && !failed && ServerSupport.status() == ServerSupport.Status.SUPPORTED
+			&& ServerSupport.hasFeature(Protocol.F_VIDEO);
 	}
 
 	/** Chamado todo quadro, no inicio da renderizacao do HUD (o mundo ja esta desenhado, a interface ainda nao). */
@@ -102,8 +102,8 @@ public final class PhoneVideo {
 						final byte[] data = png;
 						mc.execute(() -> {
 							pending = false;
-							if (data != null && PhonePayloads.validFrame(data) && ClientPlayNetworking.canSend(PhonePayloads.FrameC2S.TYPE)) {
-								ClientPlayNetworking.send(new PhonePayloads.FrameC2S(data));
+							if (data != null && Protocol.validFrame(data) && streaming()) {
+								ClientNet.send(Protocol.frame(Protocol.FRAME_C2S, data));
 							}
 						});
 					});
@@ -121,7 +121,7 @@ public final class PhoneVideo {
 
 	/** Quadro recebido do outro jogador. */
 	public static void onFrame(byte[] data) {
-		if (!PhonePayloads.validFrame(data)) return;
+		if (!Protocol.validFrame(data)) return;
 		try {
 			NativeImage img = NativeImage.read(new ByteArrayInputStream(data));
 			DynamicTexture tex = new DynamicTexture(() -> "celularcraft_remote_camera", img);

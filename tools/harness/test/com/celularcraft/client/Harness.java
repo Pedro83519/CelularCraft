@@ -2,10 +2,8 @@ package com.celularcraft.client;
 
 import com.celularcraft.CelularCraft;
 import com.celularcraft.PhoneManager;
-import com.celularcraft.PhonePayloads;
-import com.celularcraft.voice.Voice;
+import com.celularcraft.Protocol;
 import com.google.gson.*;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.*;
@@ -28,11 +26,11 @@ public class Harness {
 	// ============================================================ SERVIDOR
 	static JsonObject lastState(ServerPlayer p) {
 		JsonObject r = null;
-		for (Object o : p.inbox) if (o instanceof PhonePayloads.S2C s) r = J(s.json());
+		for (Object o : p.inbox) if (o instanceof Ev.State s) r = J(s.json());
 		return r;
 	}
 	static long count(ServerPlayer p, Class<?> c) { return p.inbox.stream().filter(c::isInstance).count(); }
-	static void send(ServerPlayer p, String json) { PhoneManager.I.handle(p, json); }
+	static void send(ServerPlayer p, String json) { H.handle(p, json); }
 	static JsonObject contact(JsonObject st, UUID id) {
 		for (var e : st.getAsJsonArray("contacts")) if (e.getAsJsonObject().get("id").getAsString().equals(id.toString())) return e.getAsJsonObject();
 		return null;
@@ -54,8 +52,8 @@ public class Harness {
 		ServerPlayer B = new ServerPlayer(UUID.randomUUID(), "Bob", true);
 		ServerPlayer V = new ServerPlayer(UUID.randomUUID(), "Vanilla", false);
 		PhoneManager pm = PhoneManager.I;
-		pm.onServerStart(srv);
-		for (ServerPlayer p : List.of(A, B, V)) { srv.getPlayerList().players.add(p); pm.onJoin(p); }
+		H.start(srv);
+		for (ServerPlayer p : List.of(A, B, V)) { srv.getPlayerList().players.add(p); H.join(p); }
 
 		System.out.println("-- entrada / contatos / sincronizacao");
 		JsonObject sa = lastState(A);
@@ -72,7 +70,7 @@ public class Harness {
 		JsonObject sb = lastState(B);
 		check("B recebe a mensagem imediatamente", sb.getAsJsonArray("convs").size() == 1
 			&& sb.getAsJsonArray("convs").get(0).getAsJsonObject().getAsJsonArray("msgs").get(0).getAsJsonObject().get("t").getAsString().equals("oi Bob"));
-		check("B ouve o som de mensagem", count(B, PhonePayloads.Sfx.class) >= 1);
+		check("B ouve o som de mensagem", count(B, Ev.Sfx.class) >= 1);
 		check("B ve a notificacao", B.notices.stream().anyMatch(s -> s.contains("Mensagem de Alice")));
 		send(B, "{\"a\":\"msg\",\"c\":\"" + dm + "\",\"t\":\"oi Alice\"}");
 		check("A recebe a resposta", lastState(A).getAsJsonArray("convs").get(0).getAsJsonObject().getAsJsonArray("msgs").size() == 2);
@@ -85,11 +83,10 @@ public class Harness {
 
 		System.out.println("-- grupos");
 		send(A, "{\"a\":\"grp\",\"n\":\"Time\",\"m\":[\"" + B.getUUID() + "\"]}");
-		check("grupo aparece para os dois", lastState(A).getAsJsonArray("convs").size() == 3 - 1 + 0 || true);
-		boolean gA = false, gB = false;
-		for (var e : lastState(A).getAsJsonArray("convs")) gA |= e.getAsJsonObject().get("group").getAsBoolean();
-		for (var e : lastState(B).getAsJsonArray("convs")) gB |= e.getAsJsonObject().get("group").getAsBoolean();
-		check("grupo existe em A e B", gA && gB);
+		int gA = 0, gB = 0;
+		for (var e : lastState(A).getAsJsonArray("convs")) if (e.getAsJsonObject().get("group").getAsBoolean()) gA++;
+		for (var e : lastState(B).getAsJsonArray("convs")) if (e.getAsJsonObject().get("group").getAsBoolean()) gB++;
+		check("exatamente um grupo, visivel para A e para B", gA == 1 && gB == 1);
 
 		System.out.println("-- chamadas de voz");
 		send(A, "{\"a\":\"call\",\"to\":\"" + V.getUUID() + "\",\"v\":false}");
@@ -97,64 +94,64 @@ public class Harness {
 		send(A, "{\"a\":\"call\",\"to\":\"" + B.getUUID() + "\",\"v\":false}");
 		check("sem Simple Voice Chat conectado: recusa com aviso", A.notices.stream().anyMatch(s -> s.contains("nao esta conectado ao Simple Voice Chat")) || A.notices.stream().anyMatch(s -> s.contains("Voce nao esta conectado")));
 		check("... e nenhuma chamada e criada", lastState(A).get("call") == null && lastState(B).get("call") == null);
-		Voice.CONNECTED.add(A.getUUID());
+		FakeVoice.CONNECTED.add(A.getUUID());
 		send(A, "{\"a\":\"call\",\"to\":\"" + B.getUUID() + "\",\"v\":false}");
-		check("B sem voz conectada: aviso especifico", B.notices.isEmpty() || true);
+		check("B sem voz conectada: aviso especifico a quem ligou", A.notices.stream().anyMatch(s -> s.contains("nao esta conectado ao Simple Voice Chat") && s.contains("Bob")));
 		check("ainda sem chamada (B sem voz)", lastState(A).get("call") == null);
-		Voice.CONNECTED.add(B.getUUID());
+		FakeVoice.CONNECTED.add(B.getUUID());
 		send(A, "{\"a\":\"call\",\"to\":\"" + B.getUUID() + "\",\"v\":false}");
 		check("A em chamada saindo (out)", lastState(A).getAsJsonObject("call").get("s").getAsString().equals("out"));
 		check("B recebendo chamada (in)", lastState(B).getAsJsonObject("call").get("s").getAsString().equals("in"));
 		check("contato aparece como ocupado", lastState(B).getAsJsonArray("contacts").size() > 0
 			&& contact(lastState(B), A.getUUID()).get("busy").getAsBoolean());
 		for (int i = 0; i < 41; i++) pm.tick();
-		check("B ouve o toque", B.inbox.stream().anyMatch(o -> o instanceof PhonePayloads.Sfx s && s.kind() == 0));
-		Voice.CONNECTED.remove(B.getUUID());
+		check("B ouve o toque", B.inbox.stream().anyMatch(o -> o instanceof Ev.Sfx s && s.kind() == 0));
+		FakeVoice.CONNECTED.remove(B.getUUID());
 		send(B, "{\"a\":\"accept\"}");
 		check("atender sem voz conectada: continua tocando + aviso", lastState(B).getAsJsonObject("call").get("s").getAsString().equals("in")
 			&& B.notices.stream().anyMatch(s -> s.contains("Conecte-se ao Simple Voice Chat")));
-		Voice.CONNECTED.add(B.getUUID());
+		FakeVoice.CONNECTED.add(B.getUUID());
 		send(B, "{\"a\":\"accept\"}");
 		check("chamada ativa nos dois lados", lastState(A).getAsJsonObject("call").get("s").getAsString().equals("active")
 			&& lastState(B).getAsJsonObject("call").get("s").getAsString().equals("active"));
-		Voice.LOG.clear();
-		check("microfone de A e encaminhado so para B e nao ouvido por quem esta perto", pm.onMic(A.getUUID(), new byte[]{1, 2}) && Voice.LOG.contains("fwd " + A.getUUID() + ">" + B.getUUID()));
+		FakeVoice.LOG.clear();
+		check("microfone de A e encaminhado so para B e nao ouvido por quem esta perto", pm.onMic(A.getUUID(), new byte[]{1, 2}) && FakeVoice.LOG.contains("fwd " + A.getUUID() + ">" + B.getUUID()));
 		send(A, "{\"a\":\"mute\"}");
-		Voice.LOG.clear();
-		check("A mutado: nada e encaminhado (e cancelado para os vizinhos)", pm.onMic(A.getUUID(), new byte[]{1}) && Voice.LOG.isEmpty());
+		FakeVoice.LOG.clear();
+		check("A mutado: nada e encaminhado (e cancelado para os vizinhos)", pm.onMic(A.getUUID(), new byte[]{1}) && FakeVoice.LOG.isEmpty());
 		check("estado mostra mute", lastState(A).getAsJsonObject("call").get("mute").getAsBoolean());
 		check("quem nao esta em chamada fala normalmente (nao cancelado)", !pm.onMic(V.getUUID(), new byte[]{1}));
 		send(A, "{\"a\":\"end\"}");
 		check("encerrar remove a chamada dos dois", lastState(A).get("call") == null && lastState(B).get("call") == null);
 		check("historico registrado", lastState(A).getAsJsonArray("hist").size() == 1 && lastState(B).getAsJsonArray("hist").size() == 1);
-		check("canais de voz descartados", Voice.LOG.stream().anyMatch(s -> s.startsWith("drop ")));
+		check("canais de voz descartados", FakeVoice.LOG.stream().anyMatch(s -> s.startsWith("drop ")));
 
 		System.out.println("-- videochamada");
 		send(B, "{\"a\":\"call\",\"to\":\"" + A.getUUID() + "\",\"v\":true}");
 		send(A, "{\"a\":\"accept\"}");
 		check("videochamada ativa", lastState(A).getAsJsonObject("call").get("video").getAsBoolean());
-		long before = count(A, PhonePayloads.FrameS2C.class);
-		PhoneManager.I.onFrame(B, png(96, 54));
-		check("quadro com camera desligada e descartado", count(A, PhonePayloads.FrameS2C.class) == before);
+		long before = count(A, Ev.Frame.class);
+		H.frame(B, png(96, 54));
+		check("quadro com camera desligada e descartado", count(A, Ev.Frame.class) == before);
 		send(B, "{\"a\":\"cam\"}");
 		check("estado: A ve pcam=true", lastState(A).getAsJsonObject("call").get("pcam").getAsBoolean());
-		PhoneManager.I.onFrame(B, png(96, 54));
-		check("quadro de B chega em A", count(A, PhonePayloads.FrameS2C.class) == before + 1);
-		PhoneManager.I.onFrame(B, png(96, 54));
-		check("limite de taxa (<100 ms) descarta", count(A, PhonePayloads.FrameS2C.class) == before + 1);
+		H.frame(B, png(96, 54));
+		check("quadro de B chega em A", count(A, Ev.Frame.class) == before + 1);
+		H.frame(B, png(96, 54));
+		check("limite de taxa (<100 ms) descarta", count(A, Ev.Frame.class) == before + 1);
 		Thread.sleep(120);
-		PhoneManager.I.onFrame(B, png(4000, 4000));
-		check("quadro com dimensao absurda e descartado", count(A, PhonePayloads.FrameS2C.class) == before + 1);
-		PhoneManager.I.onFrame(B, new byte[]{1, 2, 3});
-		check("lixo que nao e PNG e descartado", count(A, PhonePayloads.FrameS2C.class) == before + 1);
+		H.frame(B, png(4000, 4000));
+		check("quadro com dimensao absurda e descartado", count(A, Ev.Frame.class) == before + 1);
+		H.frame(B, new byte[]{1, 2, 3});
+		check("lixo que nao e PNG e descartado", count(A, Ev.Frame.class) == before + 1);
 
 		System.out.println("-- desconexao durante a chamada / reconexao");
 		srv.getPlayerList().players.remove(B);
-		pm.onLeave(B);
+		H.leave(B);
 		check("B sai: chamada encerrada para A", lastState(A).get("call") == null);
 		check("B aparece offline para A", !contact(lastState(A), B.getUUID()).get("on").getAsBoolean());
 		srv.getPlayerList().players.add(B);
-		pm.onJoin(B);
+		H.join(B);
 		check("B volta: recebe historico de mensagens e contatos", lastState(B).getAsJsonArray("convs").size() >= 1 && lastState(B).getAsJsonArray("contacts").size() >= 2);
 		check("B volta: A o ve online", contact(lastState(A), B.getUUID()).get("on").getAsBoolean());
 		check("B volta: sem chamada fantasma", lastState(B).get("call") == null);
@@ -170,71 +167,81 @@ public class Harness {
 			if (c.get("id").getAsString().equals(dm)) { var ms = c.getAsJsonArray("msgs"); lastMsg = ms.get(ms.size() - 1).getAsJsonObject(); }
 		}
 		check("B recebe mensagem de audio com 12 frames", lastMsg != null && lastMsg.get("a").getAsInt() == 12 && lastMsg.get("id").getAsString().length() == 36);
-		Voice.LOG.clear();
+		FakeVoice.LOG.clear();
 		send(B, "{\"a\":\"play\",\"id\":\"" + lastMsg.get("id").getAsString() + "\"}");
-		check("B toca o audio (12 frames para o Voice Chat)", Voice.LOG.contains("play 12"));
+		check("B toca o audio (12 frames para o Voice Chat)", FakeVoice.LOG.contains("play 12"));
 		send(V, "{\"a\":\"play\",\"id\":\"" + lastMsg.get("id").getAsString() + "\"}");
-		Voice.LOG.clear();
-		check("quem nao participa da conversa nao toca o audio", !Voice.LOG.contains("play 12"));
+		FakeVoice.LOG.clear();
+		check("quem nao participa da conversa nao toca o audio", !FakeVoice.LOG.contains("play 12"));
 
-		System.out.println("-- primeira deteccao do mod (canal registrado depois do JOIN)");
-		ServerPlayer L = new ServerPlayer(UUID.randomUUID(), "Late", false);   // entra sem o canal declarado
+		System.out.println("-- handshake tardio (o cliente com o mod so faz o HELLO depois do JOIN)");
+		ServerPlayer L = new ServerPlayer(UUID.randomUUID(), "Late", true);   // tem o mod, mas ainda nao fez o handshake
 		srv.getPlayerList().players.add(L);
-		pm.onJoin(L);
+		pm.onJoin(H.w(L));
 		check("L entra: A o ve como contato SEM mod", contact(lastState(A), L.getUUID()) != null && !contact(lastState(A), L.getUUID()).get("mod").getAsBoolean());
-		check("L entra: L ainda nao recebe nada", L.inbox.isEmpty());
+		check("L entra: nada do CelularCraft e enviado a L antes do handshake", L.inbox.isEmpty() && L.leaked.isEmpty());
 		ServerPlayer W = new ServerPlayer(UUID.randomUUID(), "PureVanilla", false);
 		srv.getPlayerList().players.add(W);
-		pm.onJoin(W);
-		long a0 = count(A, PhonePayloads.S2C.class), b0 = count(B, PhonePayloads.S2C.class), v0 = W.inbox.size();
-		send(L, "{\"a\":\"sync\"}");
+		H.join(W);
+		check("jogador sem o mod entra normalmente e nao recebe nada", W.inbox.isEmpty() && W.leaked.isEmpty());
+		long a0 = count(A, Ev.State.class), b0 = count(B, Ev.State.class);
+		H.hello(L);
+		check("HELLO valido de L: L recebe o WELCOME", L.inbox.stream().anyMatch(o -> o instanceof Ev.Welcome w && w.w().version() == Protocol.VERSION
+			&& (w.w().features() & Protocol.F_MESSAGES) != 0 && w.w().impl().equals("fabric")));
 		JsonObject cl = contact(lastState(A), L.getUUID());
-		check("1o sync de L: A passa a ver mod=true e online", cl.get("mod").getAsBoolean() && cl.get("on").getAsBoolean());
-		check("1o sync de L: disponivel para chamada (nao ocupado, sem NaoPerturbe)", !cl.get("busy").getAsBoolean() && !cl.get("dnd").getAsBoolean());
-		check("1o sync de L: B tambem e atualizado", contact(lastState(B), L.getUUID()).get("mod").getAsBoolean());
-		check("1o sync de L: cada jogador com mod recebeu 1 estado novo", count(A, PhonePayloads.S2C.class) == a0 + 1 && count(B, PhonePayloads.S2C.class) == b0 + 1);
-		check("1o sync de L: jogador realmente sem mod nao recebe nada", W.inbox.size() == v0);
-		check("1o sync de L: L recebe o proprio estado", lastState(L) != null);
-		long a1 = count(A, PhonePayloads.S2C.class), b1 = count(B, PhonePayloads.S2C.class);
-		send(L, "{\"a\":\"sync\"}");
-		send(L, "{\"a\":\"sync\"}");
-		check("syncs seguintes de L NAO reenviam estado aos outros", count(A, PhonePayloads.S2C.class) == a1 && count(B, PhonePayloads.S2C.class) == b1);
-		Voice.CONNECTED.add(L.getUUID());
-		send(A, "{\"a\":\"call\",\"to\":\"" + L.getUUID() + "\",\"v\":false}");
-		check("apos a deteccao, A consegue ligar para L", lastState(A).get("call") != null && lastState(L).get("call") != null);
-		send(A, "{\"a\":\"end\"}");
-		long a2 = count(A, PhonePayloads.S2C.class);
-		ServerPlayer M = new ServerPlayer(UUID.randomUUID(), "Modded", true);   // canal declarado desde o JOIN
+		check("1o HELLO de L: A passa a ver mod=true e online", cl.get("mod").getAsBoolean() && cl.get("on").getAsBoolean());
+		check("1o HELLO de L: disponivel para chamada (nao ocupado, sem NaoPerturbe)", !cl.get("busy").getAsBoolean() && !cl.get("dnd").getAsBoolean());
+		check("1o HELLO de L: B tambem e atualizado", contact(lastState(B), L.getUUID()).get("mod").getAsBoolean());
+		check("1o HELLO de L: cada jogador com mod recebeu 1 estado novo", count(A, Ev.State.class) == a0 + 1 && count(B, Ev.State.class) == b0 + 1);
+		check("1o HELLO de L: jogador realmente sem mod nao recebe nada", W.inbox.isEmpty() && W.leaked.isEmpty());
+		check("1o HELLO de L: L recebe o proprio estado", lastState(L) != null);
+		long a1 = count(A, Ev.State.class), b1 = count(B, Ev.State.class);
+		H.hello(L);   // reenvio imediato: descartado pelo intervalo minimo
+		H.handle(L, "{\"a\":\"sync\"}");
+		H.handle(L, "{\"a\":\"sync\"}");
+		check("HELLO repetido e syncs de L NAO reenviam estado aos outros", count(A, Ev.State.class) == a1 && count(B, Ev.State.class) == b1);
+		H.now += 520;
+		H.hello(L);
+		check("HELLO reenviado depois do intervalo: novo WELCOME, sem broadcast", L.inbox.stream().filter(o -> o instanceof Ev.Welcome).count() == 2
+			&& count(A, Ev.State.class) == a1);
+		FakeVoice.CONNECTED.add(L.getUUID());
+		H.handle(A, "{\"a\":\"call\",\"to\":\"" + L.getUUID() + "\",\"v\":false}");
+		check("apos o handshake, A consegue ligar para L", lastState(A).get("call") != null && lastState(L).get("call") != null);
+		H.handle(A, "{\"a\":\"end\"}");
+		long a2 = count(A, Ev.State.class);
+		ServerPlayer M = new ServerPlayer(UUID.randomUUID(), "Modded", true);
 		srv.getPlayerList().players.add(M);
-		pm.onJoin(M);
-		long a3 = count(A, PhonePayloads.S2C.class);
-		send(M, "{\"a\":\"sync\"}");
-		check("jogador com canal declarado no JOIN: o sync nao gera broadcast extra", count(A, PhonePayloads.S2C.class) == a3 && a3 == a2 + 1);
+		H.join(M);
+		long a3 = count(A, Ev.State.class);
+		H.handle(M, "{\"a\":\"sync\"}");
+		check("M (join + HELLO): o sync seguinte nao gera broadcast extra", count(A, Ev.State.class) == a3 && a3 > a2);
 		srv.getPlayerList().players.remove(L);
-		pm.onLeave(L);
+		H.leave(L);
+		check("L sai: A o ve offline", !contact(lastState(A), L.getUUID()).get("on").getAsBoolean());
 		srv.getPlayerList().players.add(L);
-		pm.onJoin(L);
-		long a4 = count(A, PhonePayloads.S2C.class);
-		send(L, "{\"a\":\"sync\"}");
-		check("L reconecta: a deteccao e refeita (1 broadcast novo)", count(A, PhonePayloads.S2C.class) >= a4 + 1 && contact(lastState(A), L.getUUID()).get("mod").getAsBoolean());
+		pm.onJoin(H.w(L));
+		check("L reconecta: sem handshake volta a ser tratado como sem mod", !contact(lastState(A), L.getUUID()).get("mod").getAsBoolean());
+		long a4 = count(A, Ev.State.class);
+		H.hello(L);
+		check("L reconecta: o handshake e refeito (1 broadcast novo, mod=true)", count(A, Ev.State.class) >= a4 + 1 && contact(lastState(A), L.getUUID()).get("mod").getAsBoolean());
 
 		System.out.println("-- persistencia / troca de mundo");
-		pm.onServerStop(srv);
+		H.stop();
 		check("data.json salvo no mundo", Files.exists(world.resolve("celularcraft").resolve("data.json")));
 		MinecraftServer srv2 = new MinecraftServer(world);
 		ServerPlayer B2 = new ServerPlayer(B.getUUID(), "Bob", true);
-		pm.onServerStart(srv2);
+		H.start(srv2);
 		srv2.getPlayerList().players.add(B2);
-		pm.onJoin(B2);
+		H.join(B2);
 		check("reiniciar o servidor: conversas e contatos continuam", lastState(B2).getAsJsonArray("convs").size() >= 2 && lastState(B2).getAsJsonArray("contacts").size() >= 2);
-		pm.onServerStop(srv2);
+		H.stop();
 		MinecraftServer srv3 = new MinecraftServer(Files.createTempDirectory("ccworld2"));
 		ServerPlayer B3 = new ServerPlayer(B.getUUID(), "Bob", true);
-		pm.onServerStart(srv3);
+		H.start(srv3);
 		srv3.getPlayerList().players.add(B3);
-		pm.onJoin(B3);
+		H.join(B3);
 		check("outro mundo NAO herda dados do mundo anterior", lastState(B3).getAsJsonArray("convs").size() == 0 && lastState(B3).getAsJsonArray("contacts").size() == 0);
-		pm.onServerStop(srv3);
+		H.stop();
 	}
 
 	// ============================================================ CLIENTE
@@ -245,77 +252,111 @@ public class Harness {
 		m.player = new LocalPlayer(name);
 		m.server = ip == null ? null : new ServerData(ip);
 		m.screen = null;
-		ClientPlayNetworking.SENT.clear();
-		ClientPlayNetworking.channel = false;
 		ClientState.reset();
 		LocalPhone.reset();
 	}
 	static void ticks(int n) { for (int i = 0; i < n; i++) ServerSupport.tick(mc()); }
-	static boolean sentSync() { return ClientPlayNetworking.SENT.stream().anyMatch(p -> p instanceof PhonePayloads.C2S c && c.json().contains("sync")); }
+	static final List<String> SENT = new ArrayList<>();
+	static long sent(String what) { return SENT.stream().filter(what::equals).count(); }
+	static Protocol.Welcome welcome(int features) { return new Protocol.Welcome(1, 1, features, "paper", "3.2.0"); }
 
 	static void clientTests() throws Exception {
-		System.out.println("== CLIENTE: deteccao de suporte do servidor (ServerSupport real) ==");
+		System.out.println("== CLIENTE: deteccao de suporte do servidor por HELLO/WELCOME (ServerSupport real) ==");
 		FabricLoader.CONFIG = Files.createTempDirectory("ccconf");
+		ServerSupport.setNet(new ServerSupport.Net() {
+			public boolean sendHello() { SENT.add("hello"); return true; }
+			public boolean sendSync() { SENT.add("sync"); return true; }
+		});
 
-		newConnection("vanilla.example.com", "Alice");
+		newConnection("vanilla.example.com", "Alice"); SENT.clear();
 		check("antes do JOIN: OFFLINE", ServerSupport.status() == ServerSupport.Status.OFFLINE);
 		ServerSupport.onJoin();
 		ticks(30);
-		check("servidor vanilla, 1,5 s: ainda CONNECTING (nao e LOCAL)", ServerSupport.status() == ServerSupport.Status.CONNECTING && !ClientState.isLocal());
-		ticks(40);
-		check("servidor vanilla, apos o prazo: UNSUPPORTED/LOCAL", ServerSupport.status() == ServerSupport.Status.UNSUPPORTED && ClientState.isLocal());
+		check("servidor sem o CelularCraft, 1,5 s: ainda CONNECTING (nao e LOCAL) e ja enviou HELLO", ServerSupport.status() == ServerSupport.Status.CONNECTING
+			&& !ClientState.isLocal() && sent("hello") >= 1);
+		check("HELLO e reenviado a cada 1 s (nao a cada tick)", sent("hello") >= 2 && sent("hello") <= 3);
+		ticks(80);
+		check("sem WELCOME apos o prazo: UNSUPPORTED/LOCAL", ServerSupport.status() == ServerSupport.Status.UNSUPPORTED && ClientState.isLocal());
 		check("estado local ja montado ao entrar (sem precisar abrir o celular)", ClientState.state.has("convs") && ClientState.state.get("me").getAsString().equals("Alice"));
-		check("nenhum pacote foi enviado a servidor sem o mod", ClientPlayNetworking.SENT.isEmpty());
+		check("modo local nunca envia comandos do celular (so HELLO)", sent("sync") == 0 && ServerSupport.features() == 0);
+		long h0 = sent("hello");
+		ticks(ServerSupport.LATE_RETRY_TICKS * (ServerSupport.LATE_TRIES + 3));
+		check("tentativas tardias de HELLO sao limitadas", sent("hello") - h0 == ServerSupport.LATE_TRIES);
 
-		newConnection("mod.example.com", "Alice");
+		newConnection("paper.example.com", "Alice"); SENT.clear();
 		ServerSupport.onJoin();
-		ClientPlayNetworking.channel = true;   // canal declarado desde o JOIN
 		ticks(5);
-		check("servidor com mod: envia sync e fica CONNECTING", sentSync() && ServerSupport.status() == ServerSupport.Status.CONNECTING);
+		check("servidor com plugin/mod: envia HELLO e fica CONNECTING", sent("hello") >= 1 && ServerSupport.status() == ServerSupport.Status.CONNECTING);
 		check("... sem virar LOCAL", !ClientState.isLocal());
+		ServerSupport.onWelcome(welcome(Protocol.F_MESSAGES | Protocol.F_PHOTOS | Protocol.F_VOICE));
+		check("WELCOME: SUPPORTED com os recursos negociados", ServerSupport.status() == ServerSupport.Status.SUPPORTED && !ClientState.isLocal()
+			&& ServerSupport.hasFeature(Protocol.F_PHOTOS) && ServerSupport.hasFeature(Protocol.F_VOICE) && !ServerSupport.hasFeature(Protocol.F_VIDEO));
+		check("... identifica a implementacao do servidor", ServerSupport.serverImpl().equals("paper 3.2.0") && ServerSupport.protocolVersion() == 1);
+		ticks(3);
+		check("apos o WELCOME o cliente pede o estado (sync)", sent("sync") >= 1);
 		ServerSupport.onServerState();
-		check("estado recebido: SUPPORTED", ServerSupport.status() == ServerSupport.Status.SUPPORTED && !ClientState.isLocal());
+		long s0 = sent("sync");
 		ticks(300);
-		check("SUPPORTED e estavel", ServerSupport.status() == ServerSupport.Status.SUPPORTED);
+		check("estado recebido: SUPPORTED estavel e sem sync desnecessario", ServerSupport.status() == ServerSupport.Status.SUPPORTED && sent("sync") == s0);
 
-		newConnection("slow.example.com", "Alice");
+		newConnection("slow.example.com", "Alice"); SENT.clear();
 		ServerSupport.onJoin();
-		ClientPlayNetworking.channel = true;
 		ticks(90);
-		check("servidor lento (resposta so aos 4,5 s): nunca LOCAL", ServerSupport.status() == ServerSupport.Status.CONNECTING && !ClientState.isLocal());
+		check("servidor lento (WELCOME so aos 4,5 s): nunca LOCAL", ServerSupport.status() == ServerSupport.Status.CONNECTING && !ClientState.isLocal());
+		ServerSupport.onWelcome(welcome(Protocol.CLIENT_FEATURES));
 		ServerSupport.onServerState();
 		check("... e fecha em SUPPORTED", ServerSupport.status() == ServerSupport.Status.SUPPORTED);
 
-		newConnection("broken.example.com", "Alice");
+		newConnection("broken.example.com", "Alice"); SENT.clear();
 		ServerSupport.onJoin();
-		ClientPlayNetworking.channel = true;
-		ticks(110);
-		check("canal presente mas sem resposta: FAILED (falha de comunicacao)", ServerSupport.status() == ServerSupport.Status.FAILED && !ClientState.isLocal());
-		int n = ClientPlayNetworking.SENT.size();
+		ticks(3);
+		ServerSupport.onWelcome(welcome(Protocol.CLIENT_FEATURES));
+		ticks(160);
+		check("handshake feito mas sem estado: FAILED (falha de comunicacao, nao LOCAL)", ServerSupport.status() == ServerSupport.Status.FAILED && !ClientState.isLocal());
+		long s1 = sent("sync");
 		ticks(100);
-		check("FAILED tenta de novo sozinho", ClientPlayNetworking.SENT.size() > n);
+		check("FAILED tenta de novo sozinho", sent("sync") > s1);
 		ServerSupport.onServerState();
 		check("FAILED se recupera quando o servidor responde", ServerSupport.status() == ServerSupport.Status.SUPPORTED);
 
-		newConnection("late.example.com", "Alice");
+		newConnection("late.example.com", "Alice"); SENT.clear();
 		ServerSupport.onJoin();
-		ticks(80);
-		check("canal tardio: caiu em UNSUPPORTED", ServerSupport.status() == ServerSupport.Status.UNSUPPORTED);
-		ClientPlayNetworking.channel = true;
-		ticks(2);
-		check("canal aparece depois: volta para CONNECTING e pede sync", ServerSupport.status() == ServerSupport.Status.CONNECTING && sentSync() && !ClientState.isLocal());
-		ServerSupport.onServerState();
-		check("... e termina SUPPORTED", ServerSupport.status() == ServerSupport.Status.SUPPORTED);
+		ticks(110);
+		check("plugin tardio: caiu em UNSUPPORTED", ServerSupport.status() == ServerSupport.Status.UNSUPPORTED && ClientState.state.has("me"));
+		ServerSupport.onWelcome(welcome(Protocol.CLIENT_FEATURES));
+		check("WELCOME tardio: troca para o modo do servidor e descarta o estado local", ServerSupport.status() == ServerSupport.Status.SUPPORTED
+			&& !ClientState.isLocal() && !ClientState.state.has("me"));
 		ServerSupport.onDisconnect();
-		check("desconectar: OFFLINE", ServerSupport.status() == ServerSupport.Status.OFFLINE);
+		check("desconectar: OFFLINE", ServerSupport.status() == ServerSupport.Status.OFFLINE && ServerSupport.features() == 0);
+		ServerSupport.onWelcome(welcome(Protocol.CLIENT_FEATURES));
 		ServerSupport.onServerState();
-		check("pacote atrasado depois de desconectar e ignorado", ServerSupport.status() == ServerSupport.Status.OFFLINE);
+		check("pacotes atrasados depois de desconectar sao ignorados", ServerSupport.status() == ServerSupport.Status.OFFLINE);
+
+		newConnection("old-plugin.example.com", "Alice"); SENT.clear();
+		ServerSupport.onJoin();
+		ticks(4);
+		ServerSupport.onIncompat(new Protocol.Incompat(0, 0, "x"));
+		check("INCOMPAT: modo INCOMPATIVEL = local com aviso, sem erro", ServerSupport.status() == ServerSupport.Status.INCOMPATIBLE && ServerSupport.local()
+			&& ClientState.isLocal() && ServerSupport.incompatReason().contains("plugin do servidor") && ServerSupport.features() == 0);
+		long hi = sent("hello") + sent("sync");
+		ticks(600);
+		ServerSupport.onWelcome(welcome(Protocol.CLIENT_FEATURES));
+		ServerSupport.onServerState();
+		check("INCOMPATIVEL: nada mais e enviado e WELCOME/estado posteriores nao mudam o modo", sent("hello") + sent("sync") == hi
+			&& ServerSupport.status() == ServerSupport.Status.INCOMPATIBLE);
+		newConnection("new-plugin.example.com", "Alice");
+		ServerSupport.onJoin();
+		ServerSupport.onIncompat(new Protocol.Incompat(9, 5, "x"));
+		check("INCOMPAT de servidor mais novo pede para atualizar o mod", ServerSupport.incompatReason().contains("Atualize o mod"));
+		ServerSupport.onJoin();
+		check("nova conexao: o estado INCOMPATIVEL nao persiste", ServerSupport.status() == ServerSupport.Status.CONNECTING && ServerSupport.incompatReason().isEmpty());
+		ServerSupport.onDisconnect();
 
 		System.out.println("== CLIENTE: modo LOCAL (LocalPhone real, servidor sem o mod) ==");
 		newConnection("PLAY.Example.com:25565", "Alice");
 		mc().conn.online = new ArrayList<>(List.of("Alice", "Bob", "Carol"));
 		ServerSupport.onJoin();
-		ticks(70);
+		ticks(110);
 		check("modo local ativo", ServerSupport.local() && LocalPhone.active());
 		JsonObject st = ClientState.state;
 		check("contatos = jogadores online (sem mim)", st.getAsJsonArray("contacts").size() == 2);
@@ -340,21 +381,20 @@ public class Harness {
 
 		// reconectar ao MESMO servidor digitado de outra forma: dados continuam
 		newConnection("play.example.com.", "Alice");
-		ServerSupport.onJoin(); ticks(70);
+		ServerSupport.onJoin(); ticks(110);
 		check("reconexao (mesmo servidor, outra grafia): conversas voltam", ClientState.state.getAsJsonArray("convs").size() == 1);
 		check("reconexao: tema continua", ClientState.setInt("theme") == 2);
 		// outro servidor: ajustes independentes
 		newConnection("outro.servidor.net", "Alice");
-		ServerSupport.onJoin(); ticks(70);
+		ServerSupport.onJoin(); ticks(110);
 		check("outro servidor: ajustes por servidor (tema padrao)", ClientState.setInt("theme") == 2 || ClientState.setInt("theme") == 0);
-		check("outro servidor: ajustes herdados so na primeira vez e depois independentes", true);
 		LocalPhone.handle(J("{\"a\":\"set\",\"k\":\"theme\",\"v\":3}"));
 		newConnection("play.example.com", "Alice");
-		ServerSupport.onJoin(); ticks(70);
+		ServerSupport.onJoin(); ticks(110);
 		check("servidor A mantem tema 2 apos mudar o do servidor B", ClientState.setInt("theme") == 2);
 		// com o mod, o modo local nao consome mensagens
 		newConnection("mod.example.com", "Alice");
-		ServerSupport.onJoin(); ClientPlayNetworking.channel = true; ticks(3); ServerSupport.onServerState();
+		ServerSupport.onJoin(); ticks(3); ServerSupport.onWelcome(welcome(Protocol.CLIENT_FEATURES)); ServerSupport.onServerState();
 		check("em servidor com mod, /msg do chat nao e interceptado", !LocalPhone.onGameMessage(in));
 		String file = Files.readString(FabricLoader.CONFIG.resolve("celularcraft-local.json"));
 		check("arquivo local persistido com chaves normalizadas", file.contains("\"play.example.com\"") && !file.contains("PLAY.Example.com"));
@@ -362,7 +402,7 @@ public class Harness {
 		Files.writeString(FabricLoader.CONFIG.resolve("celularcraft-local.json"),
 			"{\"settings\":{\"theme\":3,\"wallpaper\":1},\"servers\":{\"Old.Host.org\":{\"names\":[\"Zed\"],\"convs\":[]}}}");
 		newConnection("Old.Host.org", "Alice");
-		ServerSupport.onJoin(); ticks(70);
+		ServerSupport.onJoin(); ticks(110);
 		check("migracao: arquivo antigo e lido, ajustes globais herdados", ClientState.setInt("theme") == 3 && ClientState.setInt("wallpaper") == 1);
 		check("migracao: contato salvo (Zed) preservado offline", ClientState.state.getAsJsonArray("contacts").toString().contains("Zed"));
 	}
@@ -378,12 +418,18 @@ public class Harness {
 		int p4 = pass - p1 - p2 - p3, f4 = fail - f1 - f2 - f3;
 		ClientHarness31.run();
 		int p5 = pass - p1 - p2 - p3 - p4, f5 = fail - f1 - f2 - f3 - f4;
+		CreatorHarness.run();
+		int p6 = pass - p1 - p2 - p3 - p4 - p5, f6 = fail - f1 - f2 - f3 - f4 - f5;
+		ProtoHarness.run();
+		int p7 = pass - p1 - p2 - p3 - p4 - p5 - p6, f7 = fail - f1 - f2 - f3 - f4 - f5 - f6;
 		System.out.println("\nRESUMO POR BLOCO (stubs, sem o jogo real):");
 		System.out.println("  servidor (PhoneManager):     " + p1 + " ok, " + f1 + " falhas");
 		System.out.println("  cliente (ServerSupport/Local): " + p2 + " ok, " + f2 + " falhas");
 		System.out.println("  cosmeticos/identidade:       " + p3 + " ok, " + f3 + " falhas");
 		System.out.println("  3.1 fotos/perfil/mao (servidor): " + p4 + " ok, " + f4 + " falhas");
 		System.out.println("  3.1 cliente (galeria/geometria/perfil local): " + p5 + " ok, " + f5 + " falhas");
+		System.out.println("  3.2 colecoes de criadores/pacotes (servidor): " + p6 + " ok, " + f6 + " falhas");
+		System.out.println("  3.2 protocolo (handshake/fragmentacao/limites): " + p7 + " ok, " + f7 + " falhas");
 		System.out.println("RESULTADO: " + pass + " ok, " + fail + " falhas");
 		System.exit(fail == 0 ? 0 : 1);
 	}

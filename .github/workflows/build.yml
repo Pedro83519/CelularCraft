@@ -1,4 +1,3 @@
-
 name: build
 
 on:
@@ -9,17 +8,32 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  build:
+  # 1) Valida OS DOIS Gradle Wrappers (raiz = mod Fabric; paper-plugin/ = plugin). A acao confere todos os
+  #    gradle-wrapper.jar do repositorio contra os checksums oficiais; o passo extra garante que os dois existem.
+  validate-wrappers:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
 
-      - name: Validate Gradle wrapper
+      - name: Both wrapper JARs must exist
+        run: |
+          test -f gradle/wrapper/gradle-wrapper.jar
+          test -f paper-plugin/gradle/wrapper/gradle-wrapper.jar
+
+      - name: Validate Gradle wrappers (root and paper-plugin)
         uses: gradle/actions/wrapper-validation@v6
+
+  # 2) Mod Fabric (cliente). Independente do plugin: se o plugin falhar, o artifact do mod continua disponivel.
+  build-mod:
+    needs: validate-wrappers
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
 
       - name: Setup Java
         uses: actions/setup-java@v5
@@ -27,21 +41,102 @@ jobs:
           java-version: '25'
           distribution: 'microsoft'
 
-      - name: Build
+      - name: Build Fabric mod
         run: chmod +x ./gradlew && ./gradlew build
 
-      - name: Upload artifacts
+      - name: Verify mod JAR
+        run: |
+          shopt -s nullglob
+          jars=(build/libs/*.jar)
+          mods=()
+          for j in "${jars[@]}"; do
+            case "$j" in *-sources.jar|*-dev.jar) ;; *) mods+=("$j") ;; esac
+          done
+          [ "${#mods[@]}" -ge 1 ] || { echo "::error::nenhum JAR do mod em build/libs"; exit 1; }
+          for j in "${mods[@]}"; do
+            unzip -l "$j" | grep -q ' fabric.mod.json$' || { echo "::error::$j sem fabric.mod.json"; exit 1; }
+            unzip -l "$j" | grep -q 'com/celularcraft/CelularCraft.class' || { echo "::error::$j sem a classe principal"; exit 1; }
+            echo "OK: $j"
+          done
+
+      - name: Upload Fabric mod
         uses: actions/upload-artifact@v7
         with:
-          name: celularcraft-jar
+          name: celularcraft-mod-jar
+          if-no-files-found: error
           path: |
             build/libs/*.jar
             !build/libs/*-sources.jar
+            !build/libs/*-dev.jar
+
+  # 3) Plugin Paper/Purpur (servidor). Build separado, com o proprio wrapper.
+  build-plugin:
+    needs: validate-wrappers
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: 'microsoft'
+
+      - name: Build Paper/Purpur plugin
+        working-directory: paper-plugin
+        run: chmod +x ./gradlew && ./gradlew build
+
+      - name: Verify plugin JAR
+        run: |
+          shopt -s nullglob
+          jars=(paper-plugin/build/libs/*.jar)
+          [ "${#jars[@]}" -ge 1 ] || { echo "::error::nenhum JAR do plugin em paper-plugin/build/libs"; exit 1; }
+          for j in "${jars[@]}"; do
+            unzip -l "$j" | grep -q ' plugin.yml$' || { echo "::error::$j sem plugin.yml"; exit 1; }
+            unzip -l "$j" | grep -q 'com/celularcraft/paper/CelularCraftPlugin.class' || { echo "::error::$j sem a classe principal"; exit 1; }
+            echo "OK: $j"
+          done
+
+      - name: Upload Paper plugin
+        uses: actions/upload-artifact@v7
+        with:
+          name: celularcraft-plugin-jar
+          if-no-files-found: error
+          path: paper-plugin/build/libs/*.jar
+
+  # 4) Release: so em tag v*, e SO se os dois builds terminaram com sucesso (needs sem "if: always()") e os dois JARs existem.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-mod, build-plugin]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download mod JAR
+        uses: actions/download-artifact@v8
+        with:
+          name: celularcraft-mod-jar
+          path: release/mod
+
+      - name: Download plugin JAR
+        uses: actions/download-artifact@v8
+        with:
+          name: celularcraft-plugin-jar
+          path: release/plugin
+
+      - name: Both JARs must exist
+        run: |
+          shopt -s nullglob
+          mod=(release/mod/*.jar)
+          plugin=(release/plugin/*.jar)
+          [ "${#mod[@]}" -ge 1 ] || { echo "::error::JAR do mod ausente"; exit 1; }
+          [ "${#plugin[@]}" -ge 1 ] || { echo "::error::JAR do plugin ausente"; exit 1; }
+          ls -l release/mod release/plugin
 
       - name: Publish Release
-        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            build/libs/*.jar
-            !build/libs/*-sources.jar
+            release/mod/*.jar
+            release/plugin/*.jar

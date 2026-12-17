@@ -1,0 +1,500 @@
+{
+ "collections": [
+  {
+   "id": "aventura",
+   "name": "Aventura",
+   "description": "Para quem vive explorando",
+   "inspired": "exploracao e tesouros",
+   "color": "#F5B335"
+  },
+  {
+   "id": "redstone",
+   "name": "Redstone",
+   "description": "Energia e engenhocas",
+   "inspired": "circuitos e engenhocas",
+   "color": "#E03C3C"
+  },
+  {
+   "id": "noite",
+   "name": "Noite",
+   "description": "Brilhos da madrugada",
+   "inspired": "ceus escuros e misterio",
+   "color": "#7B5CE0"
+  },
+  {
+   "id": "gelo",
+   "name": "Gelo",
+   "description": "Frio cristalino",
+   "inspired": "montanhas geladas e neve",
+   "color": "#58C8F0"
+  },
+  {
+   "id": "natureza",
+   "name": "Natureza",
+   "description": "Verde e leveza",
+   "inspired": "bosques e jardins",
+   "color": "#4CC056"
+  },
+  {
+   "id": "neon",
+   "name": "Neon",
+   "description": "Luz e ritmo",
+   "inspired": "luzes de cidade e musica",
+   "color": "#FF3DCB"
+  },
+  {
+   "id": "judelow",
+   "name": "Ceu Estrelado",
+   "description": "Fan-made: poeira de estrelas e cometas",
+   "inspired": "",
+   "creator": "Judelow",
+   "fan": true,
+   "color": "#5B7CFF"
+  },
+  {
+   "id": "wemmbu",
+   "name": "Brasa Dourada",
+   "description": "Fan-made: ouro, fogo e redemoinhos",
+   "inspired": "",
+   "creator": "Wemmbu",
+   "fan": true,
+   "color": "#F29B1D"
+  },
+  {
+   "id": "sharpness",
+   "name": "Aco Cristalino",
+   "description": "Fan-made: laminas de aco e carmesim",
+   "inspired": "",
+   "creator": "Sharpness",
+   "fan": true,
+   "color": "#C9D1D9"
+  }
+ ],
+ "items": [
+  {
+   "id": "aventura_trail",
+   "name": "Rastro do Explorador",
+   "collection": "aventura",
+   "slot": "trail",
+   "particle": "crit"
+  },
+  {
+   "id": "aventura_aura",
+   "name": "Aura do Tesouro",
+   "collection": "aventura",
+   "slot": "aura",
+   "particle": "enchant"
+  },
+  {
+   "id": "aventura_halo",
+   "name": "Halo do Aventureiro",
+   "collection": "aventura",
+   "slot": "halo",
+   "particle": "end_rod"
+  },
+  {
+   "id": "aventura_wings",
+   "name": "Asas do Cartografo",
+   "collection": "aventura",
+   "slot": "wings",
+   "particle": "dust",
+   "color": "#F5B335",
+   "size": 1.0
+  },
+  {
+   "id": "aventura_orbit",
+   "name": "Orbita da Bussola",
+   "collection": "aventura",
+   "slot": "orbit",
+   "particle": "happy_villager"
+  },
+  {
+   "id": "redstone_trail",
+   "name": "Rastro de Brasa",
+   "collection": "redstone",
+   "slot": "trail",
+   "particle": "flame"
+  },
+  {
+   "id": "redstone_aura",
+   "name": "Aura de Circuito",
+   "collection": "redstone",
+   "slot": "aura",
+   "particle": "electric_spark"
+  },
+  {
+   "id": "redstone_halo",
+   "name": "Halo de Fornalha",
+   "collection": "redstone",
+   "slot": "halo",
+   "particle": "flame"
+  },
+  {
+   "id": "redstone_wings",
+   "name": "Asas de Pistao",
+   "collection": "redstone",
+   "slot": "wings",
+   "particle": "dust",
+   "color": "#E03C3C",
+   "size": 1.0
+  },
+  {
+   "id": "redstone_orbit",
+   "name": "Orbita de Engrenagens",
+   "collection": "redstone",
+   "slot": "orbit",
+   "particle": "crit"
+  },
+  {
+   "id": "noite_trail",
+   "name": "Rastro Espectral",
+   "collection": "noite",
+   "slot": "trail",
+   "particle": "soul"
+  },
+  {
+   "id": "noite_aura",
+   "name": "Aura da Meia-noite",
+   "collection": "noite",
+   "slot": "aura",
+   "particle": "witch"
+  },
+  {
+   "id": "noite_halo",
+   "name": "Halo Lunar",
+   "collection": "noite",
+   "slot": "halo",
+   "particle": "soul_fire_flame"
+  },
+  {
+   "id": "noite_wings",
+   "name": "Asas de Coruja",
+   "collection": "noite",
+   "slot": "wings",
+   "particle": "dust",
+   "color": "#7B5CE0",
+   "size": 1.0
+  },
+  {
+   "id": "noite_orbit",
+   "name": "Orbita de Estrelas",
+   "collection": "noite",
+   "slot": "orbit",
+   "particle": "dust",
+   "color": "#B6A5ED",
+   "size": 0.8
+  },
+  {
+   "id": "gelo_trail",
+   "name": "Rastro de Neve",
+   "collection": "gelo",
+   "slot": "trail",
+   "particle": "snowflake"
+  },
+  {
+   "id": "gelo_aura",
+   "name": "Aura Polar",
+   "collection": "gelo",
+   "slot": "aura",
+   "particle": "snowflake"
+  },
+  {
+   "id": "gelo_halo",
+   "name": "Halo de Cristal",
+   "collection": "gelo",
+   "slot": "halo",
+   "particle": "end_rod"
+  },
+  {
+   "id": "gelo_wings",
+   "name": "Asas de Geada",
+   "collection": "gelo",
+   "slot": "wings",
+   "particle": "dust",
+   "color": "#58C8F0",
+   "size": 1.0
+  },
+  {
+   "id": "gelo_orbit",
+   "name": "Orbita de Flocos",
+   "collection": "gelo",
+   "slot": "orbit",
+   "particle": "dust",
+   "color": "#A3E0F6",
+   "size": 0.8
+  },
+  {
+   "id": "natureza_trail",
+   "name": "Rastro de Trevos",
+   "collection": "natureza",
+   "slot": "trail",
+   "particle": "happy_villager"
+  },
+  {
+   "id": "natureza_aura",
+   "name": "Aura de Cerejeira",
+   "collection": "natureza",
+   "slot": "aura",
+   "particle": "cherry_leaves"
+  },
+  {
+   "id": "natureza_halo",
+   "name": "Coroa de Folhas",
+   "collection": "natureza",
+   "slot": "halo",
+   "particle": "happy_villager"
+  },
+  {
+   "id": "natureza_wings",
+   "name": "Asas de Petalas",
+   "collection": "natureza",
+   "slot": "wings",
+   "particle": "dust",
+   "color": "#4CC056",
+   "size": 1.0
+  },
+  {
+   "id": "natureza_orbit",
+   "name": "Orbita de Coracoes",
+   "collection": "natureza",
+   "slot": "orbit",
+   "particle": "heart"
+  },
+  {
+   "id": "neon_trail",
+   "name": "Rastro de Notas",
+   "collection": "neon",
+   "slot": "trail",
+   "particle": "note"
+  },
+  {
+   "id": "neon_aura",
+   "name": "Aura Neon",
+   "collection": "neon",
+   "slot": "aura",
+   "particle": "glow"
+  },
+  {
+   "id": "neon_halo",
+   "name": "Halo de Letreiro",
+   "collection": "neon",
+   "slot": "halo",
+   "particle": "electric_spark"
+  },
+  {
+   "id": "neon_wings",
+   "name": "Asas de Laser",
+   "collection": "neon",
+   "slot": "wings",
+   "particle": "dust",
+   "color": "#FF3DCB",
+   "size": 1.0
+  },
+  {
+   "id": "neon_orbit",
+   "name": "Orbita de Playlist",
+   "collection": "neon",
+   "slot": "orbit",
+   "particle": "dust",
+   "color": "#FF94E2",
+   "size": 0.8
+  },
+  {
+   "id": "judelow_trail",
+   "name": "Poeira de Estrelas",
+   "collection": "judelow",
+   "slot": "trail",
+   "shape": "stars",
+   "particle": "dust",
+   "color": "#5B7CFF",
+   "particle2": "end_rod",
+   "size": 0.9
+  },
+  {
+   "id": "judelow_aura",
+   "name": "Coluna Boreal",
+   "collection": "judelow",
+   "slot": "aura",
+   "shape": "pillar",
+   "particle": "glow",
+   "particle2": "dust",
+   "color2": "#7CE8FF",
+   "size": 1.0
+  },
+  {
+   "id": "judelow_halo",
+   "name": "Halo Estelar",
+   "collection": "judelow",
+   "slot": "halo",
+   "shape": "star",
+   "particle": "end_rod",
+   "particle2": "dust",
+   "color2": "#BFE9FF",
+   "size": 0.8
+  },
+  {
+   "id": "judelow_wings",
+   "name": "Asas do Firmamento",
+   "collection": "judelow",
+   "slot": "wings",
+   "shape": "angel",
+   "particle": "dust",
+   "color": "#5B7CFF",
+   "particle2": "end_rod",
+   "size": 1.1
+  },
+  {
+   "id": "judelow_orbit",
+   "name": "Cometa Companheiro",
+   "collection": "judelow",
+   "slot": "orbit",
+   "shape": "comet",
+   "particle": "dust",
+   "color": "#BFE9FF",
+   "particle2": "glow",
+   "size": 1.0
+  },
+  {
+   "id": "judelow_special",
+   "name": "Chuva de Meteoros",
+   "collection": "judelow",
+   "slot": "special",
+   "shape": "meteor",
+   "particle": "end_rod",
+   "particle2": "dust",
+   "color2": "#FFD479",
+   "size": 1.2
+  },
+  {
+   "id": "wemmbu_trail",
+   "name": "Fita de Brasa",
+   "collection": "wemmbu",
+   "slot": "trail",
+   "shape": "ribbon",
+   "particle": "flame",
+   "particle2": "dust",
+   "color2": "#FFC94A",
+   "size": 1.0
+  },
+  {
+   "id": "wemmbu_aura",
+   "name": "Aura de Fornalha",
+   "collection": "wemmbu",
+   "slot": "aura",
+   "shape": "embers",
+   "particle": "flame",
+   "particle2": "soul_fire_flame",
+   "size": 1.0
+  },
+  {
+   "id": "wemmbu_halo",
+   "name": "Coroa Dourada",
+   "collection": "wemmbu",
+   "slot": "halo",
+   "shape": "crown",
+   "particle": "dust",
+   "color": "#FFD24A",
+   "particle2": "flame",
+   "size": 1.0
+  },
+  {
+   "id": "wemmbu_wings",
+   "name": "Asas de Fogo",
+   "collection": "wemmbu",
+   "slot": "wings",
+   "shape": "flame",
+   "particle": "flame",
+   "particle2": "dust",
+   "color2": "#E0501A",
+   "size": 1.2
+  },
+  {
+   "id": "wemmbu_orbit",
+   "name": "Helice Solar",
+   "collection": "wemmbu",
+   "slot": "orbit",
+   "shape": "helix",
+   "particle": "dust",
+   "color": "#FFB020",
+   "particle2": "end_rod",
+   "size": 1.1
+  },
+  {
+   "id": "wemmbu_special",
+   "name": "Redemoinho de Brasas",
+   "collection": "wemmbu",
+   "slot": "special",
+   "shape": "vortex",
+   "particle": "flame",
+   "particle2": "firework",
+   "size": 1.0
+  },
+  {
+   "id": "sharpness_trail",
+   "name": "Rastro Afiado",
+   "collection": "sharpness",
+   "slot": "trail",
+   "shape": "zigzag",
+   "particle": "crit",
+   "particle2": "dust",
+   "color2": "#D1243A",
+   "size": 1.0
+  },
+  {
+   "id": "sharpness_aura",
+   "name": "Pulso de Lamina",
+   "collection": "sharpness",
+   "slot": "aura",
+   "shape": "pulse",
+   "particle": "electric_spark",
+   "particle2": "dust",
+   "color2": "#C9D1D9",
+   "size": 0.9
+  },
+  {
+   "id": "sharpness_halo",
+   "name": "Duplo Anel de Aco",
+   "collection": "sharpness",
+   "slot": "halo",
+   "shape": "double",
+   "particle": "dust",
+   "color": "#C9D1D9",
+   "particle2": "dust",
+   "color2": "#D1243A",
+   "size": 0.9
+  },
+  {
+   "id": "sharpness_wings",
+   "name": "Asas de Estilhaco",
+   "collection": "sharpness",
+   "slot": "wings",
+   "shape": "shard",
+   "particle": "dust",
+   "color": "#C9D1D9",
+   "particle2": "dust",
+   "color2": "#D1243A",
+   "size": 1.2
+  },
+  {
+   "id": "sharpness_orbit",
+   "name": "Oito de Aco",
+   "collection": "sharpness",
+   "slot": "orbit",
+   "shape": "figure8",
+   "particle": "crit",
+   "particle2": "electric_spark",
+   "size": 1.0
+  },
+  {
+   "id": "sharpness_special",
+   "name": "Nova Carmesim",
+   "collection": "sharpness",
+   "slot": "special",
+   "shape": "nova",
+   "particle": "dust",
+   "color": "#D1243A",
+   "particle2": "crit",
+   "size": 1.3
+  }
+ ]
+}

@@ -1,76 +1,166 @@
 package com.celularcraft.client;
 
-import com.celularcraft.CelularCraft;
-import com.celularcraft.PhonePayloads;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import com.celularcraft.Log;
+import com.celularcraft.Protocol;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 /**
- * Deteccao do suporte do servidor ao CelularCraft.
+ * Deteccao automatica do suporte do servidor ao CelularCraft (Paper/Purpur com o plugin OU Fabric com o mod).
  *
- * <p>Antes, cada acao decidia o modo por conta propria olhando {@code canSend()} naquele instante. Isso e fragil: logo
- * apos entrar no servidor os canais ainda podem nao estar registrados, e uma conexao "ainda iniciando" era tratada como
- * servidor sem o mod (modo LOCAL), mesmo em servidores com o CelularCraft. Agora ha uma maquina de estados unica,
- * iniciada no evento JOIN e avancada a cada tick do cliente:
+ * <p>O cliente NAO presume nada pelo registro de canais do Fabric: ele envia HELLO em celularcraft:main e espera o
+ * WELCOME (ver PROTOCOLO.md). Um servidor sem o CelularCraft simplesmente ignora o HELLO e o cliente cai no modo local.
+ * Uma maquina de estados unica, iniciada no JOIN e avancada a cada tick:
  *
  * <ul>
- *   <li>{@link Status#CONNECTING}: entrou no servidor, ainda decidindo. Nada e tratado como LOCAL nesta fase.</li>
- *   <li>{@link Status#SUPPORTED}: o servidor respondeu ao handshake (recebemos o estado) - modo completo.</li>
- *   <li>{@link Status#UNSUPPORTED}: o servidor nao declarou o canal do CelularCraft dentro do prazo - modo LOCAL.</li>
- *   <li>{@link Status#FAILED}: o canal existe, mas o servidor nao respondeu ao handshake - mostra erro e tenta de novo.</li>
+ *   <li>{@link Status#CONNECTING}: HELLO enviado (reenviado a cada {@link #HELLO_RETRY_TICKS}); decidindo.</li>
+ *   <li>{@link Status#SUPPORTED}: WELCOME recebido - modo completo (multiplayer pelo plugin/mod do servidor).</li>
+ *   <li>{@link Status#UNSUPPORTED}: sem WELCOME dentro do prazo - modo LOCAL (recursos locais + /msg).
+ *       O HELLO continua sendo tentado em intervalos longos, para o caso de o plugin carregar tarde.</li>
+ *   <li>{@link Status#INCOMPATIBLE}: o servidor respondeu INCOMPAT (versoes de protocolo sem intersecao) - modo local
+ *       com aviso explicando a incompatibilidade; nada mais e enviado ao servidor.</li>
+ *   <li>{@link Status#FAILED}: handshake feito, mas o servidor nao enviou o estado - mostra erro e tenta de novo.</li>
  * </ul>
- *
- * Um estado enviado pelo servidor e a prova definitiva de suporte e vale em qualquer fase.
  */
 public final class ServerSupport {
 	private ServerSupport() {}
 
-	public enum Status { OFFLINE, CONNECTING, SUPPORTED, UNSUPPORTED, FAILED }
+	public enum Status { OFFLINE, CONNECTING, SUPPORTED, UNSUPPORTED, INCOMPATIBLE, FAILED }
 
-	/** Prazo para o servidor declarar o canal antes de assumirmos "sem o mod" (3 s, contados com o jogador no mundo). */
-	static final int CHANNEL_GRACE_TICKS = 60;
+	/** Intervalo entre HELLO sem resposta durante a conexao (1 s). */
+	static final int HELLO_RETRY_TICKS = 20;
+	/** Prazo para o WELCOME antes de assumirmos "sem o CelularCraft" (5 s com o jogador no mundo). */
+	static final int HELLO_GRACE_TICKS = 100;
+	/** Depois de UNSUPPORTED: nova tentativa a cada 10 s, ate {@link #LATE_TRIES} vezes. */
+	static final int LATE_RETRY_TICKS = 200;
+	static final int LATE_TRIES = 6;
 	/** Intervalo entre pedidos de sincronizacao sem resposta. */
 	static final int SYNC_RETRY_TICKS = 40;
-	/** Sem resposta depois deste tempo (com o canal presente) = falha de comunicacao (5 s). */
+	/** Sem estado depois deste tempo (com handshake feito) = falha de comunicacao (5 s). */
 	static final int REPLY_TIMEOUT_TICKS = 100;
+
+	/** Envio de quadros (trocado nos testes). */
+	public interface Net {
+		boolean sendHello();
+
+		boolean sendSync();
+	}
+
+	private static Net net = new Net() {
+		@Override public boolean sendHello() { return ClientNet.sendHello(); }
+		@Override public boolean sendSync() { return ClientNet.sendJson("{\"a\":\"sync\"}"); }
+	};
+
+	public static void setNet(Net n) {
+		net = n;
+	}
 
 	private static volatile Status status = Status.OFFLINE;
 	private static int ticks;         // ticks com o jogador no mundo desde o JOIN
-	private static int sinceSync;     // ticks desde o ultimo pedido de sincronizacao
-	private static int waitingReply;  // ticks esperando resposta (so conta com o canal presente)
+	private static int sinceSend;     // ticks desde o ultimo HELLO/sync
+	private static int waitingReply;  // ticks esperando o estado depois do WELCOME
+	private static int lateTries;
+	private static boolean gotState;
+	private static volatile int negotiated;
+	private static volatile int features;
+	private static volatile String implName = "", implVersion = "", incompatReason = "";
 	private static long lastNoticeMs;
 
 	public static Status status() {
 		return status;
 	}
 
-	/** Servidor sem o CelularCraft: usa o modo LOCAL (mensagens por /msg). */
+	/** Modo LOCAL (sem servidor compativel): mensagens por /msg e recursos locais. */
 	public static boolean local() {
-		return status == Status.UNSUPPORTED;
+		return status == Status.UNSUPPORTED || status == Status.INCOMPATIBLE;
+	}
+
+	/** Recursos negociados com o servidor (bits Protocol.F_*), 0 fora do modo completo. */
+	public static int features() {
+		return status == Status.SUPPORTED || status == Status.FAILED ? features : 0;
+	}
+
+	public static boolean hasFeature(int bit) {
+		return (features() & bit) != 0;
+	}
+
+	public static int protocolVersion() {
+		return negotiated;
+	}
+
+	public static String serverImpl() {
+		return implName + (implVersion.isEmpty() ? "" : " " + implVersion);
+	}
+
+	public static String incompatReason() {
+		return incompatReason;
 	}
 
 	// ------------------------------------------------------------------ eventos
 	public static void onJoin() {
 		status = Status.CONNECTING;
 		ticks = 0;
-		sinceSync = SYNC_RETRY_TICKS;   // o primeiro pedido sai assim que o canal aparecer
+		sinceSend = HELLO_RETRY_TICKS;   // o primeiro HELLO sai no primeiro tick
 		waitingReply = 0;
+		lateTries = 0;
+		gotState = false;
+		negotiated = 0;
+		features = 0;
+		implName = implVersion = incompatReason = "";
 	}
 
 	public static void onDisconnect() {
 		status = Status.OFFLINE;
 		ticks = 0;
-		sinceSync = 0;
+		sinceSend = 0;
 		waitingReply = 0;
+		lateTries = 0;
+		gotState = false;
+		negotiated = 0;
+		features = 0;
+		ClientNet.reset();
 	}
 
-	/** O servidor enviou o estado: ele tem o CelularCraft (prova definitiva). */
-	public static void onServerState() {
-		if (status == Status.OFFLINE) return;   // pacote atrasado de uma conexao ja encerrada
+	/** WELCOME recebido: o servidor entende o protocolo. */
+	public static void onWelcome(Protocol.Welcome w) {
+		if (status == Status.OFFLINE || status == Status.INCOMPATIBLE) return;
+		negotiated = w.version();
+		features = w.features();
+		implName = w.impl();
+		implVersion = w.implVersion();
 		waitingReply = 0;
+		sinceSend = SYNC_RETRY_TICKS;   // pede o estado no proximo tick
 		if (status != Status.SUPPORTED) {
-			CelularCraft.LOGGER.info("Servidor com CelularCraft detectado (anterior: {})", status);
+			Log.info("Servidor com CelularCraft detectado: {} {} (protocolo {}, recursos 0x{})", w.impl(), w.implVersion(), w.version(),
+				Integer.toHexString(w.features()));
+			if (status == Status.UNSUPPORTED) ClientState.reset();
+			status = Status.SUPPORTED;
+			changed();
+		}
+	}
+
+	public static void onIncompat(Protocol.Incompat i) {
+		if (status == Status.OFFLINE) return;
+		Log.warn("Servidor com CelularCraft de protocolo incompativel: servidor {}-{}, este cliente {}-{} ({})",
+			i.serverMin(), i.serverMax(), Protocol.MIN_VERSION, Protocol.VERSION, i.reason());
+		incompatReason = "Servidor usa o protocolo " + i.serverMin() + "-" + i.serverMax() + "; este mod usa "
+			+ Protocol.MIN_VERSION + "-" + Protocol.VERSION + ". Atualize o "
+			+ (i.serverMax() > Protocol.VERSION ? "mod" : "plugin do servidor") + ".";
+		status = Status.INCOMPATIBLE;
+		features = 0;
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.getConnection() != null && mc.player != null) LocalPhone.activate(mc);   // recursos locais continuam
+		changed();
+	}
+
+	/** O servidor enviou o estado: sincronizacao concluida (tambem prova suporte, mesmo sem WELCOME visto). */
+	public static void onServerState() {
+		if (status == Status.OFFLINE || status == Status.INCOMPATIBLE) return;
+		waitingReply = 0;
+		gotState = true;
+		if (status != Status.SUPPORTED) {
+			Log.info("Estado do servidor recebido (anterior: {})", status);
+			if (status == Status.UNSUPPORTED) ClientState.reset();
 			status = Status.SUPPORTED;
 			changed();
 		}
@@ -79,61 +169,58 @@ public final class ServerSupport {
 	/** Chamado a cada tick do cliente. */
 	public static void tick(Minecraft mc) {
 		if (status == Status.OFFLINE || mc.getConnection() == null || mc.player == null) return;
+		step(mc);
+	}
+
+	/** Avanca a maquina de estados (separado de tick() para os testes nao dependerem de Minecraft). */
+	static void step(Minecraft mc) {
 		ticks++;
-		boolean channel = ClientPlayNetworking.canSend(PhonePayloads.C2S.TYPE);
+		sinceSend++;
 		switch (status) {
 			case CONNECTING -> {
-				if (channel) {
-					waitingReply++;
-					trySync();
-					if (waitingReply > REPLY_TIMEOUT_TICKS) {
-						CelularCraft.LOGGER.warn("O servidor declarou o canal do CelularCraft mas nao respondeu ao handshake");
-						status = Status.FAILED;
-						changed();
-					}
-				} else if (ticks > CHANNEL_GRACE_TICKS) {
-					CelularCraft.LOGGER.info("Servidor sem CelularCraft: usando o modo local (mensagens por /msg)");
+				if (sinceSend >= HELLO_RETRY_TICKS) {
+					sinceSend = 0;
+					net.sendHello();
+				}
+				if (ticks > HELLO_GRACE_TICKS) {
+					Log.info("Servidor sem CelularCraft: usando o modo local");
 					status = Status.UNSUPPORTED;
-					LocalPhone.activate(mc);
+					sinceSend = 0;
+					if (mc != null) LocalPhone.activate(mc);
 					changed();
 				}
 			}
 			case UNSUPPORTED -> {
-				if (channel) {   // canal declarado tardiamente: troca para o modo completo
-					CelularCraft.LOGGER.info("Canal do CelularCraft apareceu tarde; trocando para o modo do servidor");
-					ClientState.reset();
-					status = Status.CONNECTING;
-					sinceSync = SYNC_RETRY_TICKS;
-					waitingReply = 0;
+				if (lateTries < LATE_TRIES && sinceSend >= LATE_RETRY_TICKS) {
+					sinceSend = 0;
+					lateTries++;
+					net.sendHello();   // um servidor sem o plugin ignora; um que carregou tarde responde WELCOME
+				}
+			}
+			case SUPPORTED -> {
+				if (!gotState && sinceSend >= SYNC_RETRY_TICKS) {
+					sinceSend = 0;
+					net.sendSync();
+				}
+				if (!gotState && ++waitingReply > REPLY_TIMEOUT_TICKS) {
+					Log.warn("Handshake feito, mas o servidor nao enviou o estado do celular");
+					status = Status.FAILED;
 					changed();
 				}
 			}
 			case FAILED -> {
-				if (channel) {
-					trySync();   // volta sozinho para SUPPORTED quando o estado chegar
-				} else {
-					status = Status.CONNECTING;   // canal sumiu: reavalia
-					ticks = 0;
-					waitingReply = 0;
-					changed();
+				if (sinceSend >= SYNC_RETRY_TICKS) {
+					sinceSend = 0;
+					net.sendSync();   // volta sozinho para SUPPORTED quando o estado chegar
 				}
 			}
 			default -> { }
 		}
 	}
 
-	/** Pede o estado ao servidor, no maximo a cada {@link #SYNC_RETRY_TICKS}. */
-	private static void trySync() {
-		if (++sinceSync < SYNC_RETRY_TICKS) return;
-		sinceSync = 0;
-		if (ClientPlayNetworking.canSend(PhonePayloads.C2S.TYPE)) {
-			ClientPlayNetworking.send(new PhonePayloads.C2S("{\"a\":\"sync\"}"));
-		}
-	}
-
 	/** Forca um novo pedido de sincronizacao (usado ao abrir o celular em estado de falha). */
 	public static void retryNow() {
-		sinceSync = SYNC_RETRY_TICKS;
+		sinceSend = SYNC_RETRY_TICKS;
 	}
 
 	/** Reconstroi a interface (banner de modo, botoes) quando o modo muda. */

@@ -6,12 +6,15 @@
       "name": "Colecao Exemplo",
       "description": "Modelo para criar a sua colecao",
       "inspired": "um tema qualquer",
-      "color": "#3B82F6"
+      "color": "#3B82F6",
+      "creator": "Seu Nome",
+      "fan": true
     }
   ],
   "items": [
-    { "id": "exemplo_halo", "name": "Halo Azul", "collection": "exemplo", "slot": "halo", "particle": "dust", "color": "#3B82F6", "size": 1.0 },
-    { "id": "exemplo_asas", "name": "Asas de Brasa", "collection": "exemplo", "slot": "wings", "particle": "flame" },
-    { "id": "exemplo_rastro", "name": "Rastro de Notas", "collection": "exemplo", "slot": "trail", "particle": "note" }
+    { "id": "exemplo_halo", "name": "Halo Azul", "collection": "exemplo", "slot": "halo", "shape": "crown", "particle": "dust", "color": "#3B82F6", "size": 1.0 },
+    { "id": "exemplo_asas", "name": "Asas de Brasa", "collection": "exemplo", "slot": "wings", "shape": "butterfly", "particle": "flame", "particle2": "end_rod" },
+    { "id": "exemplo_rastro", "name": "Rastro de Notas", "collection": "exemplo", "slot": "trail", "shape": "ribbon", "particle": "note" },
+    { "id": "exemplo_especial", "name": "Portal Azul", "collection": "exemplo", "slot": "special", "shape": "portal", "particle": "dust", "color": "#3B82F6", "particle2": "soul_fire_flame" }
   ]
 }

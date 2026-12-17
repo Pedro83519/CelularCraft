@@ -1,8 +1,9 @@
 package com.celularcraft.client;
 
 import com.celularcraft.PhoneManager;
+import com.celularcraft.Protocol;
 import com.celularcraft.cosmetics.Catalog;
-import com.celularcraft.cosmetics.Fx;
+import com.celularcraft.cosmetics.FxEngine;
 import com.celularcraft.cosmetics.Limits;
 import com.celularcraft.cosmetics.Shapes;
 import com.celularcraft.cosmetics.Slot;
@@ -36,8 +37,8 @@ public class CosHarness {
 
 	static MinecraftServer server(ServerPlayer... ps) throws Exception {
 		MinecraftServer srv = new MinecraftServer(Files.createTempDirectory("ccw"));
-		pm.onServerStart(srv);
-		for (ServerPlayer p : ps) { srv.getPlayerList().players.add(p); pm.onJoin(p); }
+		H.start(srv);
+		for (ServerPlayer p : ps) { srv.getPlayerList().players.add(p); H.join(p); }
 		return srv;
 	}
 
@@ -92,8 +93,8 @@ public class CosHarness {
 	static void catalogo() {
 		System.out.println("-- catalogo embutido");
 		Catalog base = Catalog.load(null);
-		check("6 colecoes originais", base.collections().size() == 6);
-		check("30 itens (6 colecoes x 5 posicoes)", base.items().size() == 30);
+		check("9 colecoes embutidas (6 genericas + 3 fan-made de criadores)", base.collections().size() == 9);
+		check("48 itens (6 colecoes x 5 posicoes + 3 colecoes x 6 posicoes)", base.items().size() == 48);
 		boolean icons = true, official = false, names = true, five = true;
 		for (Catalog.Item it : base.items()) {
 			icons &= Files.exists(REPO.resolve("src/main/resources/assets/celularcraft/textures/gui/cosmetic/" + it.id + ".png"));
@@ -103,19 +104,19 @@ public class CosHarness {
 			official |= c.official();
 			int n = 0;
 			for (Catalog.Item it : base.items()) if (it.collection.equals(c.id)) n++;
-			five &= n == 5;
+			five &= n == (c.fanMade() ? 6 : 5);
 		}
 		check("todo item embutido tem icone .png, nome e colecao", icons && names);
-		check("cada colecao tem exatamente 5 itens (1 por posicao)", five);
+		check("cada colecao generica tem 5 itens e cada fan-made 6 (1 por posicao)", five);
 		check("nenhuma colecao embutida recebe selo Oficial", !official);
-		check("origem das embutidas: 'Original, inspirada em ...'", base.collection("neon").origin().startsWith("Original, inspirada em"));
-		for (Slot s : Slot.values()) check("posicao " + s.key() + ": 6 itens", base.items(s).size() == 6);
+		check("origem das genericas: 'Original, inspirada em ...'", base.collection("neon").origin().startsWith("Original, inspirada em"));
+		for (Slot s : Slot.values()) check("posicao " + s.key() + ": " + (s == Slot.SPECIAL ? 3 : 9) + " itens", base.items(s).size() == (s == Slot.SPECIAL ? 3 : 9));
 		check("Slot.of: desconhecido/null = null", Slot.of("capa") == null && Slot.of(null) == null && Slot.of("wings") == Slot.WINGS);
 	}
 
 	// ------------------------------------------------------------------------------------------------
 	static void trintaItens() throws Exception {
-		System.out.println("-- os 30 itens: equipar, ver efeito, remover");
+		System.out.println("-- todos os itens embutidos: equipar, ver efeito, remover");
 		Catalog.set(Catalog.load(null));
 		Limits.reset();
 		ServerPlayer A = player("Alice");
@@ -138,10 +139,10 @@ public class CosHarness {
 			send(A, "{\"a\":\"unequip\",\"s\":\"" + it.slot.key() + "\"}");
 			if (!cos(A).has(it.slot.key())) okRemove++;
 		}
-		check("30/30 itens podem ser equipados (servidor confirma posicao certa)", okEquip == 30);
-		check("30/30 itens geram o numero esperado de particulas por passo", okFx == 30);
-		check("30/30 itens emitem perto do jogador", okNear == 30);
-		check("30/30 itens podem ser removidos", okRemove == 30);
+		check("48/48 itens podem ser equipados (servidor confirma posicao certa)", okEquip == 48);
+		check("48/48 itens geram o numero esperado de particulas por passo", okFx == 48);
+		check("48/48 itens emitem perto do jogador", okNear == 48);
+		check("48/48 itens podem ser removidos", okRemove == 48);
 		check("depois de remover tudo nao ha mais particulas", noFxAfter(A));
 
 		// as 5 posicoes juntas
@@ -158,7 +159,7 @@ public class CosHarness {
 		ticks(5);
 		send(A, "{\"a\":\"unequip\",\"s\":\"all\"}");
 		check("'Tirar tudo' limpa as 5 posicoes", cos(A).size() == 0);
-		pm.onServerStop(srv);
+		H.stop();
 	}
 
 	static boolean noFxAfter(ServerPlayer p) {
@@ -191,7 +192,7 @@ public class CosHarness {
 		check("asas: 12 particulas 'dust' com a cor do item (sem alfa) e tamanho 1.0", dustWings == 12);
 		check("orbita: 3 particulas 'dust' com a cor e o tamanho do item", dustOrbit == 3);
 		check("halo 'end_rod' usa a particula comum (nao e tingida)", plain == 6 && bad == 0);
-		pm.onServerStop(srv);
+		H.stop();
 
 		// cor e tamanho vindos de um pacote
 		Path packs = Files.createTempDirectory("ccp");
@@ -246,7 +247,7 @@ public class CosHarness {
 		check("pack.sig corrompido = Personalizado (sem erro)", !c.collection("lixo").official());
 		check("itens de pacotes nao verificados continuam disponiveis (como Personalizado)", c.item("sem_halo") != null && c.item("fake_halo") != null);
 		check("pacote malformado no meio nao deixa nada no catalogo", c.collection("qbr") == null);
-		check("catalogo base intacto apos pacotes ruins", c.collection("neon") != null && !c.collection("neon").official() && c.items().size() == 30 + 6);
+		check("catalogo base intacto apos pacotes ruins", c.collection("neon") != null && !c.collection("neon").official() && c.items().size() == 48 + 6);
 		Catalog none = Catalog.load(packs, null);
 		check("sem lista de confianca nenhum pacote e Oficial", !none.collection("boa").official());
 		Catalog bad = Files.exists(trustF) ? loadWithGarbageTrust(packs) : null;
@@ -262,7 +263,7 @@ public class CosHarness {
 		Catalog cg = Catalog.load(p2);
 		check("pacote com mais de 200 itens: so os 200 primeiros", cg.item("gr_199") != null && cg.item("gr_200") == null);
 		write(p2.resolve("enorme/pack.json"), "{\"collections\":[],\"items\":[],\"pad\":\"" + "x".repeat(Catalog.MAX_PACK_BYTES) + "\"}");
-		check("pack.json acima de 256 KB e ignorado sem erro", Catalog.load(p2).items().size() == 30 + 200);
+		check("pack.json acima de 256 KB e ignorado sem erro", Catalog.load(p2).items().size() == 48 + 200);
 	}
 
 	static Catalog loadWithGarbageTrust(Path packs) throws Exception {
@@ -315,11 +316,11 @@ public class CosHarness {
 		while (pmTick() % Limits.stepTicks != 0) ticks(1);
 		for (ServerPlayer p : ps) p.lvl.sent.clear();
 		ticks(1);
-		check("passo com 30x26=780 pedidos respeita o teto global (<= 300)", Fx.lastStepPoints <= Limits.maxPointsPerStep && Fx.lastStepPoints > 200);
-		check("o excedente e registrado como adiado", Fx.lastStepSkipped > 0);
+		check("passo com 30x26=780 pedidos respeita o teto global (<= 300)", FxEngine.lastStepPoints <= Limits.maxPointsPerStep && FxEngine.lastStepPoints > 200);
+		check("o excedente e registrado como adiado", FxEngine.lastStepSkipped > 0);
 		boolean perPlayer = true;
 		for (ServerPlayer p : ps) perPlayer &= p.lvl.sent.size() <= Limits.maxPointsPerPlayer;
-		check("nenhum jogador passa do teto por jogador (26)", perPlayer);
+		check("nenhum jogador passa do teto por jogador (32)", perPlayer);
 		// justica: em alguns passos todos aparecem
 		for (ServerPlayer p : ps) p.lvl.sent.clear();
 		ticks(Limits.stepTicks * 30);
@@ -329,7 +330,7 @@ public class CosHarness {
 		long total = 0;
 		for (ServerPlayer p : ps) total += p.lvl.sent.size();
 		check("total em 30 passos <= 30 x teto global", total <= 30L * Limits.maxPointsPerStep);
-		pm.onServerStop(srv);
+		H.stop();
 
 		// teto por jogador
 		ServerPlayer A = player("Solo");
@@ -339,7 +340,7 @@ public class CosHarness {
 		while (pmTick() % Limits.stepTicks != 0) ticks(1);
 		A.lvl.sent.clear();
 		ticks(1);
-		check("teto por jogador = 14: asas(12) + rastro(2), itens inteiros por prioridade", Fx.lastStepPoints == 14 && Fx.lastStepSkipped == 3);
+		check("teto por jogador = 14: asas(12) + rastro(2), itens inteiros por prioridade", FxEngine.lastStepPoints == 14 && FxEngine.lastStepSkipped == 3);
 		Limits.maxPointsPerPlayer = 0;
 		A.lvl.sent.clear();
 		ticks(Limits.stepTicks);
@@ -357,7 +358,7 @@ public class CosHarness {
 		ticks(8);
 		check("jogador morto nao emite", A.lvl.sent.isEmpty());
 		A.dead = false;
-		pm.onServerStop(s2);
+		H.stop();
 
 		// config
 		Path cfg = Files.createTempFile("cos", ".json");
@@ -366,7 +367,7 @@ public class CosHarness {
 		check("cosmetics.json: valores fora da faixa sao corrigidos (2 / 60 / 0)", Limits.stepTicks == 2 && Limits.maxPointsPerPlayer == 60 && Limits.maxPointsPerStep == 0);
 		Files.writeString(cfg, "{\"stepTicks\":6}");
 		Limits.load(cfg);
-		check("cosmetics.json: campos ausentes usam o padrao", Limits.stepTicks == 6 && Limits.maxPointsPerPlayer == 26 && Limits.maxPointsPerStep == 300);
+		check("cosmetics.json: campos ausentes usam o padrao", Limits.stepTicks == 6 && Limits.maxPointsPerPlayer == 32 && Limits.maxPointsPerStep == 300);
 		Files.writeString(cfg, "lixo {");
 		Limits.load(cfg);
 		check("cosmetics.json ilegivel: padrao", Limits.stepTicks == 4 && Limits.maxPointsPerStep == 300);
@@ -408,14 +409,14 @@ public class CosHarness {
 		check("A ve o que B equipou", contact(lastState(A), B.getUUID()).getAsJsonObject("cos").get("aura").getAsString().equals("neon_aura"));
 
 		// reconexao de A
-		pm.onLeave(A);
+		H.leave(A);
 		srv.getPlayerList().players.remove(A);
 		check("A sai: B deixa de ver cosmeticos de A (offline)", !contact(lastState(B), A.getUUID()).get("on").getAsBoolean() && !contact(lastState(B), A.getUUID()).has("cos"));
 		B.lvl.sent.clear();
 		ServerPlayer A2 = new ServerPlayer(A.getUUID(), "Alice", true);
 		A2.x = 10; A2.y = 64; A2.z = 10;
 		srv.getPlayerList().players.add(A2);
-		pm.onJoin(A2);
+		H.join(A2);
 		check("A reconecta: cosmeticos continuam equipados", cos(A2).get("wings").getAsString().equals("gelo_wings") && cos(A2).get("halo").getAsString().equals("gelo_halo"));
 		check("B volta a ver os cosmeticos de A", contact(lastState(B), A.getUUID()).getAsJsonObject("cos").size() == 2);
 		A2.lvl.sent.clear();
@@ -423,14 +424,14 @@ public class CosHarness {
 		check("efeitos de A voltam a ser emitidos apos reconectar", A2.lvl.sent.size() == 18);
 
 		// reinicio do servidor
-		pm.onServerStop(srv);
-		pm.onServerStart(srv);   // mesmo mundo em disco
+		H.stop();
+		H.start(srv);   // mesmo mundo em disco
 		ServerPlayer A3 = new ServerPlayer(A.getUUID(), "Alice", true);
 		srv.getPlayerList().players.clear();
 		srv.getPlayerList().players.add(A3);
-		pm.onJoin(A3);
+		H.join(A3);
 		check("reiniciar o servidor (mesmo mundo): cosmeticos de A continuam salvos", cos(A3).size() == 2);
-		pm.onServerStop(srv);
+		H.stop();
 	}
 
 	static void offline() throws Exception {
@@ -449,16 +450,16 @@ public class CosHarness {
 		check("mensagens entre jogadores offline-mode funcionam", lastState(B).getAsJsonArray("convs").size() == 1);
 		check("contato mostra o nome fornecido pelo servidor", contact(lastState(B), A.getUUID()).get("name").getAsString().equals("Steve_BR"));
 		// reconectar com o mesmo nome = mesmo UUID = mesmos cosmeticos
-		pm.onLeave(A);
+		H.leave(A);
 		srv.getPlayerList().players.remove(A);
 		ServerPlayer A2 = new ServerPlayer(offlineUuid("Steve_BR"), "Steve_BR", true);
 		srv.getPlayerList().players.add(A2);
-		pm.onJoin(A2);
+		H.join(A2);
 		check("mesmo nome offline => mesma identidade => cosmeticos preservados", cos(A2).has("halo"));
 		// outro nome = outra identidade (regra do modo offline, nao do mod)
 		ServerPlayer N = new ServerPlayer(offlineUuid("Steve_BR2"), "Steve_BR2", true);
 		srv.getPlayerList().players.add(N);
-		pm.onJoin(N);
+		H.join(N);
 		check("nome diferente => identidade nova, sem cosmeticos herdados", cos(N).size() == 0);
 		boolean noMojang = true;
 		try {
@@ -468,7 +469,7 @@ public class CosHarness {
 			}
 		} catch (Exception e) { noMojang = false; }
 		check("o codigo-fonte nao referencia servicos de autenticacao da Mojang/Microsoft", noMojang);
-		pm.onServerStop(srv);
+		H.stop();
 	}
 
 	// ------------------------------------------------------------------------------------------------
@@ -497,7 +498,7 @@ public class CosHarness {
 		long before = A.inbox.size();
 		for (int i = 0; i < 200; i++) send(A, "{\"a\":\"sync\"}");
 		check("flood de 200 pacotes no mesmo tick: no maximo 30 respostas", A.inbox.size() - before <= 30);
-		pm.onServerStop(srv);
+		H.stop();
 	}
 
 	// ------------------------------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 package com.celularcraft.client;
 
-import com.celularcraft.PhonePayloads;
+import com.celularcraft.Protocol;
 
 import java.io.IOException;
 import java.nio.file.DirectoryStream;
@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 
 /**
  * Galeria em disco (um diretorio por servidor). Codigo puro (sem classes do Minecraft) para poder ser testado.
- * Guarda somente PNGs que {@link PhonePayloads#validPhoto} aceita, entao toda foto da galeria tambem pode ser compartilhada.
+ * Guarda somente PNGs que {@link Protocol#validPhoto} aceita, entao toda foto da galeria tambem pode ser compartilhada.
  * Limites: {@link #MAX_PHOTOS} fotos e {@link #MAX_BYTES} no total por servidor; ao passar, as fotos mais antigas que
  * nao sao favoritas sao apagadas.
  */
@@ -98,7 +98,7 @@ public final class PhotoStore {
 
 	/** Salva uma foto; devolve o nome, ou null se os bytes nao forem uma foto valida. */
 	public String save(byte[] png) throws IOException {
-		if (!PhonePayloads.validPhoto(png)) return null;
+		if (!Protocol.validPhoto(png)) return null;
 		Files.createDirectories(dir);
 		String base = LocalDateTime.now().format(STAMP);
 		String name = base + ".png";

@@ -1,0 +1,17 @@
+name: CelularCraft
+version: '${version}'
+main: com.celularcraft.paper.CelularCraftPlugin
+api-version: '1.21'
+description: Servidor do CelularCraft - mensagens, grupos, chamadas, fotos, perfis e cosmeticos para jogadores com o mod Fabric.
+authors: [Pedro83519]
+website: https://github.com/Pedro83519/CelularCraft
+softdepend: [voicechat]
+commands:
+  celularcraft:
+    description: Administracao do CelularCraft
+    usage: /<command> <status|reload>
+    permission: celularcraft.admin
+permissions:
+  celularcraft.admin:
+    description: Usar /celularcraft status e reload
+    default: op

@@ -1,0 +1,1 @@
+package org.bukkit; import java.util.Collection; public interface Server { org.bukkit.plugin.messaging.Messenger getMessenger(); org.bukkit.plugin.PluginManager getPluginManager(); org.bukkit.plugin.ServicesManager getServicesManager(); org.bukkit.scheduler.BukkitScheduler getScheduler(); Collection<? extends org.bukkit.entity.Player> getOnlinePlayers(); String getName(); }

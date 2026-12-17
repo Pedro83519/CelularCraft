@@ -1,24 +1,60 @@
-# CelularCraft 3.1.0 (Fabric, Minecraft 1.21.11)
+# CelularCraft 3.2.0 (Minecraft 1.21.11)
 
 Celular no Minecraft: **celular 3D na mao**, **Camera**, **Galeria**, **Perfil**, **Compartilhar**, mensagens, contatos, grupos, chamadas de voz,
 videochamada, temas e cosmeticos gratuitos.
 
-> **Estado de verificacao (leia primeiro).** Esta versao **nao foi compilada nem jogada** por quem a escreveu: o ambiente de
-> desenvolvimento nao alcanca `services.gradle.org` nem os repositorios do Fabric/Mojang e nao tem JDK 25, entao `./gradlew build`
-> **nao foi executado**. Por isso **nao ha `.jar` nesta entrega**: ele so deve existir depois que o seu GitHub Actions compilar.
-> O que foi feito: verificacao de sintaxe de todos os fontes e **282 verificacoes com stubs** (`tools/harness`) da logica
-> (servidor, galeria em disco, geometria do celular, perfil local). Stubs **nao provam** compatibilidade com o Minecraft real.
-> O que esta e o que nao esta confirmado: `TESTES.md` e `RELATORIO-3.1.0.md`.
+**Dois componentes independentes:**
+
+| Componente | Quem instala | Onde | O que faz |
+|---|---|---|---|
+| **Mod Fabric** (raiz deste projeto) | cada **jogador** | `mods/` do cliente | celular 3D, interface, aplicativos, camera, galeria, perfil, temas e a ponte com o servidor |
+| **Plugin Paper/Purpur** (`paper-plugin/`) | o **servidor** | `plugins/` | mensagens, contatos, grupos, chamadas (com Simple Voice Chat), fotos, perfis, localizacao, privacidade/bloqueios, validacao e sincronizacao de cosmeticos, persistencia |
+
+Servidor Paper/Purpur **nao precisa de Fabric**. Jogadores **sem** o mod entram normalmente e nao precisam instalar nada.
+Os dois lados falam o protocolo `celularcraft:main` ([PROTOCOLO.md](PROTOCOLO.md)) sobre canais de plugin do Minecraft.
+
+> **Estado de verificacao (leia primeiro).** Esta entrega **nao foi compilada com Gradle nem jogada** por quem a escreveu: o ambiente de
+> desenvolvimento nao alcanca `services.gradle.org`, os repositorios do Fabric/Mojang/PaperMC nem o Maven Central, entao
+> **`./gradlew build` nao foi executado em nenhum dos dois componentes**. Por isso **nao ha `.jar` do mod nem do plugin nesta entrega**: eles so devem existir
+> depois que o seu GitHub Actions (`.github/workflows/build.yml`, que agora compila os dois) terminar com sucesso.
+> O que foi feito: verificacao de sintaxe de todos os fontes, **381 verificacoes com stubs** (`tools/harness`) da logica compartilhada
+> (servidor, protocolo, cosmeticos, galeria, geometria) e uma checagem de tipos do plugin contra substitutos escritos a mao da API do Bukkit.
+> **Stubs nao provam compatibilidade com Minecraft, Fabric nem Paper reais.** Nao houve teste Fabric↔Paper real, nem chamada real com
+> Simple Voice Chat. Detalhes: `TESTES.md` e `RELATORIO-3.2.0.md`.
 
 ## Requisitos
-- Minecraft Java 1.21.11, Fabric Loader 0.20.1+, Fabric API 0.141.7+1.21.11.
-- Simple Voice Chat (API 2.5.0) so para chamadas e audios, em servidores que tenham o CelularCraft.
-- Compilacao: Java 25 (`./gradlew build`). O mod roda com Java 21 ou superior (`fabric.mod.json`).
+- **Cliente:** Minecraft Java 1.21.11, Fabric Loader 0.20.1+, Fabric API 0.141.7+1.21.11. Simple Voice Chat (opcional, so para chamadas/audios).
+- **Servidor Paper/Purpur:** Paper ou Purpur 1.21.11, Java 21+. Simple Voice Chat (plugin `voicechat`, API 2.5.0) opcional, so para chamadas/audios.
+- **Compilar:** JDK 25 (como o workflow) ou JDK 21+ no plugin; o mod roda com Java 21+.
 
-## Instalacao
-1. Compile (GitHub Actions: cada push gera o artifact `celularcraft-jar`; tags `v*` publicam em Releases) ou rode `./gradlew build` com JDK 25; o jar fica em `build/libs/`.
-2. Coloque o `.jar` em `mods/` do cliente (e do servidor, para o modo completo) junto com o Fabric API. Simple Voice Chat e opcional (so chamadas).
-3. Servidor **sem** o mod: o cliente com o mod funciona em modo LOCAL (veja abaixo).
+## Instalacao - CLIENTE (jogador)
+1. Instale o Fabric Loader e o Fabric API para 1.21.11.
+2. Coloque o `.jar` do mod (`build/libs/<nome>-3.2.0.jar`, sem `-sources`) em `mods/`. (Opcional: Simple Voice Chat, mesma pasta.)
+3. Entre no servidor. O mod descobre sozinho o que o servidor oferece (veja "Tres modos").
+
+## Instalacao - SERVIDOR Paper/Purpur
+1. Coloque `celularcraft-paper-3.2.0.jar` (o plugin) em `plugins/` e reinicie. **Nao instale Fabric/mod no servidor.**
+2. (Opcional, para chamadas) instale o plugin **Simple Voice Chat** (versao para Paper/Bukkit, API 2.5.0) e abra a porta UDP dele (padrao 24454). O CelularCraft detecta o plugin `voicechat` e se integra sozinho; sem ele, tudo o mais continua funcionando.
+3. Confira com `/celularcraft status` (permissao `celularcraft.admin`, padrao: operadores): mostra versao do protocolo, jogadores com o mod, quadros aceitos/descartados, estado do Simple Voice Chat e do catalogo de cosmeticos.
+4. Arquivos criados em `plugins/CelularCraft/`: `data/` (mensagens, grupos, perfis, fotos, cosmeticos equipados), `cosmetics.json` (limites de particulas, opcional), `packs/` (pacotes de cosmeticos), `trusted-creators.json` (opcional). `/celularcraft reload` recarrega pacotes e limites.
+5. **Redes com Velocity/BungeeCord:** o canal `celularcraft:main` precisa chegar ao servidor Paper. Nao foi testado; se o proxy filtrar canais, registre-o nele.
+6. `online-mode`: o plugin usa o UUID/nome que o Paper fornece; nao faz login nem contorna autenticacao.
+
+## Instalacao - SERVIDOR Fabric (opcional, como na 3.1)
+Coloque o **mesmo** `.jar` do mod em `mods/` do servidor Fabric (com Fabric API). A logica e o mesmo codigo compartilhado (`common/`) do plugin.
+
+## Tres modos (o cliente escolhe sozinho)
+1. **Paper/Purpur com o plugin** ou 2. **servidor Fabric com o mod:** todos os recursos multiplayer.
+3. **Servidor sem nada do CelularCraft** ("modo LOCAL"): celular 3D (so para voce), interface, Camera, Galeria, perfil local, temas e personalizacao. Os recursos que
+   precisam de servidor (grupos, chamadas, fotos para outros, bloqueio, cosmeticos, celular visivel para outros) mostram uma mensagem explicando a indisponibilidade; nada
+   desconecta nem gera erro. Mensagens continuam via `/msg`.
+- Servidor com **versao incompativel** do protocolo: o cliente cai no modo local e avisa "Servidor incompativel: atualize o mod/plugin".
+
+## Simple Voice Chat
+- Chamadas, audios e videochamadas exigem: mod nos dois jogadores, **plugin/mod CelularCraft no servidor** e **Simple Voice Chat nos dois clientes e no servidor**.
+  O audio **nao** passa pelo canal do CelularCraft: o plugin registra um `VoicechatPlugin` na API 2.5.0 e roteia o audio entre os dois participantes.
+- `F_VOICE` so e anunciado quando a integracao esta **realmente operante** (SVC presente + registro do CelularCraft feito + servidor de voz iniciado), nao apenas quando o plugin/mod do SVC esta instalado. Se o registro falhar, o log avisa e `/celularcraft status` mostra "com erro". Clientes ja conectados nao reavaliam: reconectar apos a voz subir.
+- Sem o Simple Voice Chat (ou com a integracao falha): o servidor nao anuncia `F_VOICE`, o celular recusa ligar com uma mensagem clara e todo o resto funciona. **Nenhuma chamada e simulada.**
 
 ## Teclas (Opcoes > Controles > CelularCraft)
 - **P** abre a interface (cursor livre). ESC volta ao jogo e o celular continua "na mao".
@@ -52,18 +88,26 @@ Em telas pequenas o layout compacta (some o cartao do jogador, etc.).
 - A localizacao enviada e a posicao do jogador **no servidor**; nao da para enviar coordenadas falsas.
 - Nada e enviado sem acao sua; fotos da galeria ficam so no seu computador ate voce envia-las.
 
-## Dois modos
+## Detalhes dos modos (3.1, ainda validos)
 - **Servidor SEM o mod ("LOCAL")**: mensagens por `/msg` (as recebidas sao lidas do chat padrao e guardadas em `config/celularcraft-local.json`), contatos = jogadores online, temas, papeis de parede, notificacoes e sons, **Camera, Galeria e Perfil (frase/cor, so neste computador)** e celular 3D so para voce.
   Sem chamadas, grupos, audios, cosmeticos, compartilhar, fotos para outros jogadores, bloqueio nem celular visivel para os outros (precisam do mod no servidor). Plugins que mudam o formato do `/msg` nao sao reconhecidos.
-- **Servidor COM o mod**: tudo acima, em tempo real; dados salvos no mundo (`<mundo>/celularcraft/`, fotos recebidas em `photos/`). Chamadas exigem o mod nos dois jogadores e os dois no Simple Voice Chat (porta UDP 24454).
-- O cliente decide o modo por uma maquina de estados no JOIN (Conectando / Com CelularCraft / Sem CelularCraft / Sem resposta), nao por um clique isolado.
+- **Servidor COM o mod/plugin**: tudo acima, em tempo real; dados salvos no mundo do servidor Fabric (`<mundo>/celularcraft/`) ou em `plugins/CelularCraft/data/` no Paper (fotos recebidas em `photos/`). Chamadas exigem o mod nos dois jogadores e os dois no Simple Voice Chat (porta UDP 24454).
+- O cliente decide o modo por um **handshake** (HELLO/WELCOME, `PROTOCOLO.md`) e uma maquina de estados (Conectando / Com CelularCraft / Sem CelularCraft / Incompativel / Sem resposta).
 
 ## Identidade e contas
 - O mod nao faz login e nao chama servicos da Mojang/Microsoft: identifica o jogador **somente pelo UUID e nome que o servidor fornece**. Funciona igual em servidores de conta oficial e offline-mode.
 - Sem bypass de autenticacao e sem falsificar identidade. Em offline-mode o UUID deriva do nome: mudar de nome = identidade nova (regra do servidor).
 
 ## Cosmeticos (gratuitos)
-Sem moeda, compra ou bloqueio. 30 itens em 6 colecoes originais x 5 posicoes (Rastro, Aura, Halo, Asas, Orbita). Sao **efeitos de particula criados pelo servidor** (nao sao modelos 3D). Pacotes de criadores: `docs/PACOTES.md`; o selo **Oficial** so existe com assinatura Ed25519 valida de um criador na SUA lista `trusted-creators.json`.
+Sem moeda, compra, assinatura ou bloqueio. **48 itens em 9 colecoes** e **6 posicoes**: Rastro, Aura, Halo, Asas, Orbita e **Especial**. Sao **efeitos de particula criados pelo servidor** (nao sao modelos 3D); cada posicao tem varias **formas** de animacao.
+- 6 colecoes originais (5 itens cada) e 3 colecoes de **fas**, com 6 itens cada, cada uma com paleta, particulas e **formas diferentes em cada posicao**:
+  **Judelow - "Ceu Estrelado"** (azul/estrelas), **Wemmbu - "Brasa Dourada"** (dourado/brasas) e **Sharpness - "Aco Cristalino"** (aco e carmesim/lamina).
+  Cada item tem icone proprio (18 novos icones 16x16 desenhados para o mod).
+- **Todas as colecoes de criadores sao `Fan-made / Nao oficial`**: visuais originais deste mod, *inspirados em* esses criadores, **sem** skins, logos, marcas ou arte deles e **sem
+  vinculo, aprovacao ou autorizacao** deles. Os temas (cores, formas) foram escolhidos por quem programou o mod; **nao afirmam nada sobre o conteudo dos criadores** e podem ser trocados por pacotes (abaixo).
+- O selo **Oficial** so existe com autorizacao do criador: pacote assinado (Ed25519) por ele e a chave dele na SUA lista `trusted-creators.json`. Nenhuma colecao embutida e oficial.
+- **Novas colecoes sem recompilar:** pacotes em `config/celularcraft/packs/` (cliente/servidor Fabric) ou `plugins/CelularCraft/packs/` (Paper), com `creator`, `fan`, `shape`, `particle2`, `color2`.
+  Formato, formas, assinaturas e limites: `docs/PACOTES.md`. O servidor valida os itens equipados contra o PROPRIO catalogo (ids falsificados sao recusados) e limita particulas por jogador (32) e no total (300 por passo).
 
 ## Videochamada (servidores com o mod)
 A camera comeca desligada. Ao liga-la, o mod envia ~4 quadros/s da imagem do seu mundo (96 px, PNG, sem HUD nem celular); aparece "AO VIVO" enquanto envia. Nada e gravado.
@@ -73,9 +117,17 @@ A camera comeca desligada. Ao liga-la, o mod envia ~4 quadros/s da imagem do seu
 - Foto e tirada na resolucao da janela reduzida a ~400 px; nao ha filtros, zoom nem selfie.
 - Fotos so em conversas privadas (nao em grupos). Fotos recebidas ficam so na memoria ate "Salvar na galeria".
 - Mensagens locais so no formato padrao do `/msg`. Nao ha envio com Enter (use o botao).
-- Nenhum cosmetico e modelo 3D; o Minecraft pode limitar particulas ("Particulas: Minimas" esconde os efeitos).
+- Os cosmeticos de criadores sao efeitos originais de particula; nenhum e modelo 3D; o Minecraft pode limitar particulas ("Particulas: Minimas" esconde os efeitos).
+
+- No Paper/Purpur o angulo do corpo usado pelas asas e aproximado pelo da cabeca (a API do Bukkit nao expoe o angulo do corpo): as asas seguem a direcao do olhar.
+- O Paper so entrega mensagens de plugin a quem registrou o canal; o mod Fabric faz isso sozinho. Clientes de outros mods que nao registram `celularcraft:main` nao recebem nada (e sao tratados como "sem o mod").
+- Itens de pacotes precisam existir no cliente **e** no servidor (o celular avisa quando o resumo do catalogo difere).
 
 ## Compilar e testar
-- GitHub Actions compila a cada push. Local: JDK 25 e `./gradlew build`.
-- Testes com stubs: `tools/harness/run.sh` (veja `tools/harness/LEIA-ME.txt` e `TESTES.md`).
-- Documentos: `RELATORIO-3.1.0.md`, `ARQUITETURA-3.1.md`, `ARQUITETURA-3.0.md`, `docs/PACOTES.md`, `TESTES.md`.
+- **Mod Fabric:** na raiz, `./gradlew build` -> `build/libs/*.jar` (use o que nao termina em `-sources`).
+- **Plugin Paper/Purpur:** `cd paper-plugin && ./gradlew build` -> `paper-plugin/build/libs/celularcraft-paper-3.2.0.jar`. Ele compila `common/` (Java puro + Gson) junto, sem Minecraft.
+- **GitHub Actions** (`.github/workflows/build.yml`) tem jobs separados: `validate-wrappers` (confere os DOIS Gradle Wrappers: raiz e `paper-plugin/`), `build-mod` e `build-plugin` (independentes: se um falhar, o artifact do outro continua disponivel;
+  cada um confere que o JAR existe e contem `fabric.mod.json` / `plugin.yml` e a classe principal; artifacts `celularcraft-mod-jar` e `celularcraft-plugin-jar`) e `release` (so em tags `v*` e **somente se os dois builds passaram** e os dois JARs existem).
+- Testes com stubs: `bash tools/harness/run.sh`; checagem de tipos do plugin contra stubs do Bukkit: `bash tools/harness/paper-check.sh`. Os dois scripts **param com codigo != 0 em qualquer erro de compilacao** (codigo real do `javac`) e so imprimem sucesso se tudo compilou e os testes passaram (veja `tools/harness/LEIA-ME.txt` e `TESTES.md`).
+- Organizacao: `common/` (codigo compartilhado, sem Minecraft), `src/` (mod Fabric), `paper-plugin/` (plugin), `docs/`, `exemplos/`, `tools/`.
+- Documentos: `PROTOCOLO.md`, `ARQUITETURA-3.2.md`, `RELATORIO-3.2.0.md`, `TESTES.md`, `docs/PACOTES.md`, `paper-plugin/README.md`; historico: `RELATORIO-3.1.0.md`, `ARQUITETURA-3.1.md`, `ARQUITETURA-3.0.md`.

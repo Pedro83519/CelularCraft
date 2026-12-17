@@ -1,7 +1,7 @@
 package com.celularcraft.client;
 
 import com.celularcraft.CelularCraft;
-import com.celularcraft.PhonePayloads;
+import com.celularcraft.Protocol;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -44,7 +44,7 @@ public final class PhotoTextures {
 			return null;
 		}
 		if (data == null) return null;
-		if (!PhonePayloads.validPhoto(data)) {
+		if (!Protocol.validPhoto(data)) {
 			BAD.put(key, System.currentTimeMillis());
 			return null;
 		}

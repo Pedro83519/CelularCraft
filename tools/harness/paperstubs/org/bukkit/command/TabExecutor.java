@@ -1,0 +1,1 @@
+package org.bukkit.command; public interface TabExecutor { boolean onCommand(CommandSender s, Command c, String l, String[] a); java.util.List<String> onTabComplete(CommandSender s, Command c, String a, String[] args); }

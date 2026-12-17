@@ -1,0 +1,1 @@
+STUBS minimos de de.maxhenkel.voicechat.api: so servem para compilar/testar a logica; nao sao a API real.

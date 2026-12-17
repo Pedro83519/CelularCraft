@@ -1,8 +1,7 @@
 package com.celularcraft.client;
 
-import com.celularcraft.PhonePayloads;
+import com.celularcraft.Protocol;
 import com.google.gson.JsonObject;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
@@ -20,19 +19,19 @@ public final class PhotoUpload {
 
 	/** Devolve uma mensagem de erro para mostrar ao jogador, ou null se o envio comecou. */
 	public static String start(String convId, byte[] png) {
-		if (ServerSupport.status() != ServerSupport.Status.SUPPORTED || !ClientPlayNetworking.canSend(PhonePayloads.PhotoC2S.TYPE)) {
+		if (ServerSupport.status() != ServerSupport.Status.SUPPORTED || !ServerSupport.hasFeature(Protocol.F_PHOTOS)) {
 			return "Enviar fotos exige o CelularCraft no servidor";
 		}
 		if (busy()) return "Aguarde o envio anterior terminar";
-		if (!PhonePayloads.validPhoto(png)) return "Foto invalida";
-		int n = (png.length + PhonePayloads.PHOTO_CHUNK - 1) / PhonePayloads.PHOTO_CHUNK;
+		if (!Protocol.validPhoto(png)) return "Foto invalida";
+		int n = (png.length + Protocol.PHOTO_CHUNK - 1) / Protocol.PHOTO_CHUNK;
 		JsonObject o = new JsonObject();
 		o.addProperty("c", convId);
 		o.addProperty("n", n);
 		o.addProperty("sz", png.length);
 		PhoneScreen.action("pstart", o);
 		for (int i = 0; i < n; i++) {
-			CHUNKS.add(Arrays.copyOfRange(png, i * PhonePayloads.PHOTO_CHUNK, Math.min(png.length, (i + 1) * PhonePayloads.PHOTO_CHUNK)));
+			CHUNKS.add(Arrays.copyOfRange(png, i * Protocol.PHOTO_CHUNK, Math.min(png.length, (i + 1) * Protocol.PHOTO_CHUNK)));
 		}
 		idx = 0;
 		return null;
@@ -40,11 +39,15 @@ public final class PhotoUpload {
 
 	public static void tick() {
 		if (CHUNKS.isEmpty()) return;
-		if (!ClientPlayNetworking.canSend(PhonePayloads.PhotoC2S.TYPE)) {
+		if (ServerSupport.status() != ServerSupport.Status.SUPPORTED) {
 			reset();
 			return;
 		}
-		ClientPlayNetworking.send(new PhonePayloads.PhotoC2S(idx++, CHUNKS.poll()));
+		byte[] chunk = CHUNKS.peek();
+		if (ClientNet.send(Protocol.photoChunk(idx, chunk))) {   // so avanca se o quadro saiu
+			CHUNKS.poll();
+			idx++;
+		}
 	}
 
 	public static void reset() {

@@ -3,7 +3,7 @@
 	"id": "celularcraft",
 	"version": "${version}",
 	"name": "CelularCraft",
-	"description": "Um celular no Minecraft: celular na mao (3D), camera, galeria, perfil, compartilhar, mensagens, grupos, chamadas, audios e cosmeticos gratuitos. Chamadas exigem Simple Voice Chat.",
+	"description": "Um celular no Minecraft: celular na mao (3D), camera, galeria, perfil, compartilhar, mensagens, grupos, chamadas, audios e cosmeticos gratuitos. Funciona em servidor Paper/Purpur com o plugin CelularCraft, em servidor Fabric com este mod ou, sem nada no servidor, em modo local. Chamadas exigem Simple Voice Chat.",
 	"authors": ["Voce"],
 	"license": "CC0-1.0",
 	"icon": "assets/celularcraft/icon.png",

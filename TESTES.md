@@ -1,26 +1,74 @@
-# Testes - CelularCraft 3.1.0
+# Testes - CelularCraft 3.2.0
 
 Tres categorias, que NAO se misturam:
 
 | Categoria | O que e | Situacao nesta versao |
 |---|---|---|
-| **Automatizado no build** | Testes JUnit rodados por `./gradlew build` | **Nao existem.** O build so compila. |
-| **Testes com stubs** | `tools/harness/run.sh`: codigo real do mod contra substitutos minimos de Minecraft/Fabric, com jogadores simulados | **282 verificacoes, 0 falhas** na ultima execucao (servidor 63 + cliente 41 + cosmeticos/identidade 88 + 3.1 fotos/perfil/mao no servidor 56 + 3.1 galeria/geometria/perfil local no cliente 34; veja abaixo). Prova a LOGICA, nao o jogo. |
-| **Testes reais no Minecraft** | Cliente + servidor + Simple Voice Chat de verdade | **Nenhum foi executado.** Tudo marcado NAO TESTADO abaixo precisa ser conferido por voce. |
+| **Build real (Gradle)** | `./gradlew build` do mod e de `paper-plugin/` | **NAO executado** (sem acesso aos repositorios). So o seu GitHub Actions confirma. |
+| **Testes com stubs** | `tools/harness/run.sh`: codigo real de `common/`, `FabricHost`, `ServerProtocol` e de parte do cliente contra substitutos minimos; `tools/harness/paper-check.sh` | **381 verificacoes, 0 falhas** (tabela abaixo). Prova a LOGICA, nao o jogo, nem o Fabric/Paper reais. |
+| **Testes reais no Minecraft/Paper/SVC** | Cliente + servidor + Simple Voice Chat de verdade | **Nenhum foi executado.** Tudo marcado NAO TESTADO precisa ser conferido por voce. |
 
-**Compilacao (3.1.0):** `./gradlew build` NAO foi executado (nem a 3.0.0 nem a 3.1.0 foram compiladas por quem as escreveu); nesta revisao (o ambiente nao alcanca `services.gradle.org`, nem os repositorios do Fabric/Mojang, e nao tem JDK 25). A compilacao da 3.1.0 so e confirmada pelo GitHub Actions. A versao 2.6.x compilou la (confirmado por voce); o codigo novo da 3.0 e da 3.1 ainda nao. **Por isso nao ha .jar nesta entrega.** Alem dos stubs foi feita uma checagem de sintaxe de todos os fontes (`javac` so com parse) e uma compilacao sem o Minecraft no classpath, em que os unicos erros restantes sao tipos do Minecraft/Fabric ausentes (nenhum metodo/variavel PROPRIO do mod faltando) - isso NAO verifica as assinaturas reais do Minecraft.
-Risco conhecido dos stubs: se uma classe real do Minecraft tiver assinatura diferente da que foi usada (ex.: `DustParticleOptions(int, float)`, `ServerLevel.sendParticles`, `LivingEntity.yBodyRot`, `isDeadOrDying()`, `ServerPlayer.level()`), os stubs passam e o build falha. Essas assinaturas foram conferidas na documentacao dos mapeamentos 1.21.11, nao compiladas.
+**Compilacao:** nem o mod nem o plugin foram compilados aqui; **por isso nao ha .jar**. Alem dos stubs foram feitas: checagem de sintaxe de todos os fontes (`javac` so com parse),
+compilacao de `common/` sem Minecraft (so com Gson e a API do Simple Voice Chat em stub), e checagem de tipos do plugin contra `tools/harness/paperstubs/` (Bukkit/Paper escritos a mao).
+Nada disso verifica as assinaturas REAIS do Minecraft, Fabric ou Paper: se um stub divergir da classe real, os testes passam e o build falha.
 
-Legenda abaixo: **STUBS** = verificado nos testes com stubs; **NAO TESTADO** = so o jogo real prova.
+## Contagem exata (saida de `bash tools/harness/run.sh`, "RESUMO POR BLOCO")
+| Bloco | Verificacoes |
+|---|---|
+| Servidor (`PhoneManager` sobre `FabricHost`/`ServerProtocol`: mensagens, grupos, chamadas, audio, video, persistencia, handshake tardio) | 67 |
+| Cliente (`ServerSupport`, `LocalPhone`, ajustes por servidor, HELLO/WELCOME/INCOMPAT) | 47 |
+| Cosmeticos e identidade (catalogo, assinaturas, limites, multiplayer simulado, offline-mode simulado) | 90 |
+| 3.1 fotos/perfil/mao (servidor) | 56 |
+| 3.1 cliente (galeria, geometria, perfil local) | 34 |
+| 3.2 colecoes de criadores e pacotes (`CreatorHarness`) | 38 |
+| 3.2 protocolo (`ProtoHarness`: handshake, versoes, fragmentacao, limites, reconexao, **F_VOICE so com a voz operante**) | 49 |
+| **Total** | **381 ok, 0 falhas** (67+47+90+56+34+38+49) |
 
-## Contagem exata (ultima execucao de `tools/harness/run.sh`)
-- Servidor (`PhoneManager`, mensagens/grupos/chamadas/audio/video/persistencia): 63
-- Cliente (`ServerSupport`, `LocalPhone`, ajustes por servidor): 41
-- Cosmeticos e identidade: 88, dos quais 3 dependem do `openssl` (sem ele o harness mostra SKIP e o total seria 85)
-- Total: 192 ok, 0 falhas. (Explicacao dos numeros antigos: 104 = so servidor 63 + cliente 41, antes dos cosmeticos; 153 = 104 + 49 verificacoes de cosmeticos da primeira entrega da 3.0.0, que o TESTES.md daquela entrega nao atualizou. Agora ha 88 de cosmeticos/identidade.)
+Observacao: o bloco de cosmeticos inclui 3 verificacoes que dependem do `openssl` (sem ele, SKIP e o total cai para 378). A numeracao antiga (282 x 192) era uma contagem parcial: 192 = 63+41+88 (sem os blocos da 3.1) e 282 = 192+56+34; a partir daqui vale a tabela acima, gerada pelo proprio harness.
+
+**Mudancas desta revisao (rev2) no proprio conjunto de testes:**
+- `run.sh` e `paper-check.sh` nao ignoram mais erros do `javac` (antes havia `|| true`): preservam o codigo de saida real, abortam em erro de compilacao e so imprimem sucesso se compilou e os testes passaram. Provado por injecao de um arquivo com erro de tipo (ambos sairam com codigo 1 e sem linha de "RESULTADO"/"OK") e com o gson ausente (codigo 2). Durante isso foi achado e corrigido um erro na primeira versao do conserto (o codigo de saida era perdido dentro de um `if !`).
+- Removidas 3 verificacoes que **sempre passavam** (`... || true` e `check(..., true)`): duas viraram asserções reais (exatamente um grupo visivel para A e B; aviso "Bob nao esta conectado ao Simple Voice Chat" a quem ligou) e uma, redundante, foi removida.
+- 7 verificacoes novas de voz: com o SVC presente mas a integracao falha, registrada sem servidor de voz iniciado, servidor de voz parado, ponte indisponivel -> **sem `F_VOICE`**; com servidor de voz iniciado (usando a classe real `PhoneVoicePlugin` e os eventos Started/Stopped simulados) e com ponte disponivel -> `F_VOICE`. Teste de mutacao: voltando o codigo a anunciar `F_VOICE` pela mera presenca do SVC, 5 desses testes falham (378 ok, 5 falhas, saida 1).
+- Estes testes usam a API do Simple Voice Chat **em stub**; o comportamento real do SVC 2.5.0 (e quando exatamente dispara `VoicechatServerStartedEvent` em relacao ao `onEnable` do plugin) **nao foi testado**.
+
+Legenda: **STUBS** = verificado nos testes com stubs; **NAO TESTADO** = so o jogo/servidor real prova.
+
+## F - 3.2.0: Fabric + Paper/Purpur, protocolo, criadores
+| Item | Estado |
+|---|---|
+| Voz: `F_VOICE` so quando `Voice.available()` (registro OK + servidor de voz iniciado); presenca do SVC nao basta; cai quando o servidor de voz para | STUBS |
+| Protocolo: HELLO obrigatorio antes de qualquer acao; negociacao de versao e recursos; INCOMPAT sem sobreposicao; bits desconhecidos e `F_VOICE` forjado mascarados; HELLO repetido limitado | STUBS |
+| Protocolo: JSON malformado/enorme, tipos S2C vindos do cliente e quadros curtos descartados sem excecao; baldes de fichas (rajada 120, 60/s); quadros nunca acima de `MAX_WIRE` | STUBS |
+| Fragmentacao/remontagem (fora de ordem, total diferente, excesso) e estado >32 kB chegando inteiro | STUBS |
+| Jogador sem o mod: nada entregue nem tentado | STUBS |
+| Desconexao e reconexao: novo handshake, historico de volta, quadros de quem saiu ignorados | STUBS |
+| Cliente: CONNECTING→SUPPORTED/UNSUPPORTED/INCOMPATIBLE/FAILED, WELCOME tardio, retentativas | STUBS |
+| Colecoes de criadores: rotulo Fan-made, nunca "Oficial"; formas distintas por posicao; custo de particulas; alternancia `particle`/`particle2`; ids forjados recusados; digest do catalogo | STUBS |
+| Pacotes: forma invalida, particula desconhecida, nome "oficial" sem assinatura, pacote malformado/enorme | STUBS |
+| Plugin Paper: tipos coerentes com os stubs do Bukkit (`paper-check.sh`; achou e corrigiu o conflito de nome `Player` x `Host.Player`) | STUBS (NAO e a API real do Paper) |
+| **Compilacao real do mod e do plugin** (Fabric API 0.141.7, MC 1.21.11, paper-api 1.21.11) | **NAO TESTADO** |
+| **Inicializacao do mod e do plugin** em jogo/servidor reais | **NAO TESTADO** |
+| **Comunicacao Fabric ↔ Paper real** (registro do canal `minecraft:register`, entrega das mensagens, tamanho maximo real) | **NAO TESTADO** |
+| **Dois jogadores com o mod + um sem o mod** num Paper real | **NAO TESTADO** (a logica: STUBS) |
+| **Chamadas com Simple Voice Chat real** (Fabric cliente + Paper + API 2.5.0), audio, `softdepend` | **NAO TESTADO** (so um substituto da API) |
+| **Fotos, perfil, privacidade** pela rede real | **NAO TESTADO** (a logica: STUBS) |
+| **Cosmeticos sincronizados** vistos por clientes reais; particulas das formas (aparencia) e `Registry.PARTICLE_TYPE`/`spawnParticle` do Paper | **NAO TESTADO** |
+| Servidor sem plugin: o cliente cai no modo local sem erro/desconexao | STUBS (a maquina de estados); NAO TESTADO no jogo |
+| Velocity/BungeeCord | **NAO TESTADO** |
+| Icones novos (18 PNG 16x16) | conferidos visualmente na geracao; NAO vistos no jogo |
+
+### Roteiro manual da 3.2.0
+1. Actions: os dois jobs (mod e plugin) verdes; baixe os artifacts `celularcraft-mod-jar` e `celularcraft-plugin-jar`. Se falhar, mande o log.
+2. Paper 1.21.11 com o plugin: `/celularcraft status` (sem erros no log). Cliente 1 e 2 com o mod: veem o celular um do outro, trocam mensagens, criam grupo, enviam foto, localizacao e perfil; `/celularcraft status` mostra 2 com o mod.
+3. Cliente vanilla no mesmo servidor entra normalmente e nao recebe nada do mod (so particulas e avisos na barra).
+4. Com Simple Voice Chat nos dois clientes e no servidor: ligar de um para o outro, ouvir o audio, desligar; sem SVC: o celular explica que nao ha chamadas.
+5. Cosmeticos: equipe um item de cada colecao Fan-made; o outro cliente e o vanilla veem as particulas; reconecte e confira.
+6. Servidor Paper SEM o plugin: o cliente com o mod entra, mostra "Sem CelularCraft no servidor: modo local"; Camera/Galeria/Perfil funcionam; recursos de servidor mostram aviso.
+7. Reinicie o servidor e reconecte: mensagens e cosmeticos persistem.
 
 ## E - 3.1.0: celular na mao, Camera, Galeria, Perfil, Compartilhar
-Contagem: servidor 3.1 = 56 verificacoes (`PhotoHarness`), cliente 3.1 = 34 (`ClientHarness31`).
+Contagem: servidor 3.1 = 56 verificacoes (`PhotoHarness`), cliente 3.1 = 34 (`ClientHarness31`) - ja incluidas no total da tabela acima.
 
 | Item | Estado |
 |---|---|
@@ -44,7 +92,7 @@ Contagem: servidor 3.1 = 56 verificacoes (`PhotoHarness`), cliente 3.1 = 34 (`Cl
 | Trafego real de fotos (banda, tempo de envio de 200 KB), varios jogadores | **NAO TESTADO** |
 
 ### Roteiro manual da 3.1.0
-1. Build verde no GitHub Actions. Se falhar, mande o log: as assinaturas da Camera/render sao o ponto mais provavel.
+1. Build verde no GitHub Actions (os imports de `HeldPhoneRenderer` foram corrigidos na 3.2.0). Se falhar, mande o log: as assinaturas da Camera/render sao o ponto mais provavel.
 2. Mundo unico: **O** (celular aparece na mao, 1a pessoa), **F5** (3a pessoa: celular na frente do corpo), agachar, **P** (interface abre e o 3D some na 1a pessoa), ESC (volta).
 3. Camera: abra o app, enquadre, toque no botao; confira que a foto nao tem celular nem interface; teste temporizador e a tecla **N**. Galeria: abra, favorite, apague (confirme), compartilhe.
 4. Servidor com o mod + 2 clientes: um saca o celular, o outro tem que ve-lo; ao guardar/sair some. Enviar foto, localizacao e perfil; testar as tres opcoes de privacidade e bloquear.
@@ -54,9 +102,9 @@ Contagem: servidor 3.1 = 56 verificacoes (`PhotoHarness`), cliente 3.1 = 34 (`Cl
 ## D - Cosmeticos e identidade (3.0.0)
 | Item | Estado |
 |---|---|
-| Catalogo embutido: 6 colecoes x 5 itens, 30 icones existem, nenhuma colecao embutida "Oficial" | STUBS |
+| Catalogo embutido (3.0): 6 colecoes x 5 itens, 30 icones; a 3.2 acrescenta 3 colecoes Fan-made x 6 itens (total 9 colecoes/48 itens); nenhuma embutida "Oficial" | STUBS |
 | Os 30 itens: equipar (posicao certa), emitir o numero esperado de particulas perto do jogador, remover | STUBS (um a um) |
-| As 5 posicoes juntas = 26 particulas/passo; "Tirar tudo" | STUBS |
+| As 6 posicoes juntas = 32 particulas/passo (3.2; eram 5 posicoes e 26); "Tirar tudo" | STUBS |
 | Cores: itens `dust` enviam `DustParticleOptions` com a cor/tamanho do item; outras particulas nao sao tingidas; cor/tamanho de pacote e valores invalidos | STUBS |
 | Pacotes: Oficial so com assinatura Ed25519 valida de criador na lista de confianca; texto `authorization/official/signer` sem assinatura = Personalizado; assinatura de outro, adulterada, lixo, lista ausente/ilegivel = Personalizado | STUBS |
 | Fluxo de assinatura documentado com `openssl` (gerar chave, assinar, verificar; alterar 1 byte derruba o selo) | STUBS (3 verificacoes, requer openssl) |
@@ -86,7 +134,7 @@ Contagem: servidor 3.1 = 56 verificacoes (`PhotoHarness`), cliente 3.1 = 34 (`Cl
 ## A - Singleplayer (servidor integrado, tem o mod)
 | Item | Estado |
 |---|---|
-| Deteccao: vira "Servidor com CelularCraft" | NAO TESTADO (depende de canSend/JOIN reais) |
+| Deteccao: vira "Servidor com CelularCraft" | NAO TESTADO (depende do handshake HELLO/WELCOME real) |
 | Interface, temas, papeis de parede, configuracoes (por mundo) | NAO TESTADO (a gravacao dos ajustes no servidor: STUBS) |
 | Mensagens | sem outros jogadores nao ha com quem conversar; contatos aparecem so ao abrir para LAN |
 | Chamadas/audio | exigem Simple Voice Chat ativo no servidor integrado: NAO TESTADO |

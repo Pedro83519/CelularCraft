@@ -1,6 +1,6 @@
 package com.celularcraft.client;
 
-import com.celularcraft.PhonePayloads;
+import com.celularcraft.Protocol;
 import com.google.gson.JsonObject;
 
 import java.util.HashMap;
@@ -51,7 +51,7 @@ public final class RemotePhotos {
 	}
 
 	public static void onReceive(String id, byte[] data) {
-		if (!valid(id) || !ASKED.containsKey(id) || !PhonePayloads.validPhoto(data)) return;
+		if (!valid(id) || !ASKED.containsKey(id) || !Protocol.validPhoto(data)) return;
 		ASKED.remove(id);
 		byte[] old = BYTES.put(id, data);
 		if (old != null) total -= old.length;

@@ -1,0 +1,3 @@
+package de.maxhenkel.voicechat.api.events;
+import java.util.function.Consumer;
+public interface EventRegistration { <T extends Event> void registerEvent(Class<T> c, Consumer<T> h); }

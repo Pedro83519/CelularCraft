@@ -109,7 +109,7 @@ public class ClientHarness31 {
 
 		// ---- perfil no modo local (sem mod)
 		Harness.newConnection("vanilla31.example.com", "Alice");
-		ServerSupport.onJoin(); Harness.ticks(70);
+		ServerSupport.onJoin(); Harness.ticks(110);
 		check("modo local ativo para o teste de perfil", ClientState.isLocal());
 		JsonObject pr = new JsonObject();
 		pr.addProperty("a", "profile");

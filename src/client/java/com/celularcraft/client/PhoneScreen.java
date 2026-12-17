@@ -1,12 +1,10 @@
 package com.celularcraft.client;
 
 import com.celularcraft.CelularCraft;
-import com.celularcraft.PhonePayloads;
 import com.celularcraft.cosmetics.Catalog;
 import com.celularcraft.cosmetics.Slot;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -102,10 +100,9 @@ public class PhoneScreen extends Screen {
 		// nao pode ser confundida com servidor sem o mod.
 		switch (ServerSupport.status()) {
 			case SUPPORTED -> {
-				if (ClientPlayNetworking.canSend(PhonePayloads.C2S.TYPE)) ClientPlayNetworking.send(new PhonePayloads.C2S(o.toString()));
-				else ServerSupport.notice("Sem comunicacao com o CelularCraft do servidor");
+				if (!ClientNet.sendJson(o.toString())) ServerSupport.notice("Sem comunicacao com o CelularCraft do servidor");
 			}
-			case UNSUPPORTED -> LocalPhone.handle(o);   // servidor sem o mod: so mensagens por /msg
+			case UNSUPPORTED, INCOMPATIBLE -> LocalPhone.handle(o);   // servidor sem o CelularCraft (ou incompativel): recursos locais e /msg
 			case CONNECTING -> {
 				if (!action.equals("sync")) ServerSupport.notice("Conectando ao servidor... tente de novo em instantes");
 			}
@@ -467,7 +464,8 @@ public class PhoneScreen extends Screen {
 		int dockH = 30;
 		int dockY = y1 - dockH - (call != null ? 20 : 0);
 		String banner = switch (ServerSupport.status()) {
-			case UNSUPPORTED -> "Sem CelularCraft no servidor: so /msg";
+			case UNSUPPORTED -> "Sem CelularCraft no servidor: modo local";
+			case INCOMPATIBLE -> "Servidor incompativel: atualize o mod/plugin";
 			case CONNECTING -> "Conectando ao servidor...";
 			case FAILED -> "Servidor sem resposta (tentando)";
 			default -> null;
@@ -1014,7 +1012,14 @@ public class PhoneScreen extends Screen {
 		rrect(cx0 + 20, sy, cw - 40, 16, t.surface());
 		textC(cur.label + "  " + (cosSlot + 1) + "/" + slots.length, cx0 + cw / 2, sy + 4, t.text());
 
-		int top = sy + 22, rowH = 26, bottom = y1 - 22;
+		boolean hasFan = false;
+		for (Catalog.Item fi : items) {
+			Catalog.Collection fc = cat.collection(fi.collection);
+			hasFan |= fc != null && fc.fanMade();
+		}
+		boolean mismatch = !ClientState.catalogMatches();
+		int notes = (hasFan ? 1 : 0) + (mismatch ? 1 : 0);
+		int top = sy + 22, rowH = 26, bottom = y1 - 22 - notes * 10;
 		int vis = visibleRows(items.size(), rowH, top, bottom);
 		scrollArrows(cx1 - 2);
 		for (int i = 0; i < vis && listScroll + i < items.size(); i++) {
@@ -1025,11 +1030,17 @@ public class PhoneScreen extends Screen {
 			rrect(cx0, ry, cw, rowH - 2, on ? Draw.withAlpha(t.accent(), 0x40) : t.surface());
 			op((g, mx, my) -> Draw.cosmetic(g, font, it, cx0 + 4, ry + 4, 16));
 			text(clip(it.name, cw - 66), cx0 + 26, ry + 3, t.text());
-			text(clip(col == null ? "" : (col.tag().isEmpty() ? "" : col.tag() + ": ") + col.name, cw - 66), cx0 + 26, ry + 13, col == null ? t.sub() : Draw.withAlpha(col.color, 0xFF));
+			text(clip(col == null ? "" : (col.tagShort().isEmpty() ? "" : col.tagShort() + ": ") + col.name, cw - 66), cx0 + 26, ry + 13, col == null ? t.sub() : Draw.withAlpha(col.color, 0xFF));
 			if (on) button("Tirar", cx1 - 36, ry + 4, 34, 16, t.surface2(), t.text(), () -> unequip(cur.key()));
 			else button("Usar", cx1 - 36, ry + 4, 34, 16, t.accent(), WHITE, () -> equip(it.id));
 		}
 		if (items.isEmpty()) text("Nenhum item nesta posicao", cx0, top + 6, t.sub());
+		int noteY = y1 - 22 - notes * 10 + 2;
+		if (hasFan) {
+			text(clip(Catalog.FAN_LABEL + " (sem vinculo com criadores)", cw), cx0, noteY, t.sub());
+			noteY += 10;
+		}
+		if (mismatch) text(clip("Catalogo difere do servidor (pacotes)", cw), cx0, noteY, t.sub());
 
 		// rodape: tirar tudo / efeitos
 		int by = y1 - 18, bw = (cw - 4) / 2;

@@ -1,6 +1,6 @@
 Testes com STUBS do CelularCraft (nao fazem parte do `./gradlew build`).
 
-O que e: o codigo real de PhoneManager, PhoneData, PhonePayloads, cosmetics/*, ClientState, LocalPhone, ServerSupport, Theme, PhotoStore, PhoneGeometry e ClientConfig e compilado
+O que e: o codigo real de PhoneManager, PhoneData, common/* (PhoneManager, Protocol, ServerProtocol, ClientProtocol, cosmetics/*), FabricHost, CelularPayload, ClientState, LocalPhone, ServerSupport, Theme, PhotoStore, PhoneGeometry e ClientConfig e compilado
 contra substitutos minimos (stubs/) das classes do Minecraft/Fabric, e test/ executa cenarios com jogadores simulados.
 O que NAO e: nao carrega o Minecraft, nao desenha nada, nao usa rede nem audio reais.
 
@@ -11,3 +11,9 @@ Saida: PASS/FAIL por verificacao e um resumo por bloco.
 
 Limite importante: se uma classe real do Minecraft tiver assinatura diferente do stub, estes testes continuam passando e o
 `./gradlew build` falha. Por isso a compilacao real (GitHub Actions) e insubstituivel.
+
+3.2.0: `paper-check.sh` compila `common/` + `paper-plugin/` contra `paperstubs/` (Bukkit/Paper escritos a mao com SO as assinaturas usadas).
+Isso so prova coerencia interna dos tipos; o `paper-api` real (1.21.11-R0.1-SNAPSHOT) nao esteve disponivel neste ambiente.
+
+Codigos de saida: run.sh e paper-check.sh devolvem 0 SOMENTE se o javac compilou tudo e (no run.sh) todos os testes passaram.
+Erro de compilacao => codigo real do javac (!= 0) e nenhum "sucesso" e impresso; gson ausente => 2; teste falho => 1.

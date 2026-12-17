@@ -12,6 +12,15 @@ repositories {
 	// for more information about repositories.
 }
 
+// Nucleo do servidor (PhoneManager, protocolo, catalogo de cosmeticos) compartilhado com o plugin Paper/Purpur:
+// codigo Java puro em common/, sem nenhuma classe do Minecraft, Fabric ou Bukkit.
+sourceSets {
+	main {
+		java.srcDir 'common/src/main/java'
+		resources.srcDir 'common/src/main/resources'
+	}
+}
+
 loom {
 	splitEnvironmentSourceSets()
 

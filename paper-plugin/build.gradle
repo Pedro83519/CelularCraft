@@ -1,0 +1,44 @@
+plugins {
+	id 'java'
+}
+
+repositories {
+	mavenCentral()
+	maven { url = 'https://repo.papermc.io/repository/maven-public/' }
+	maven { url = 'https://maven.maxhenkel.de/repository/public' }
+}
+
+dependencies {
+	// API do servidor (Purpur e um fork do Paper: o mesmo JAR roda nos dois)
+	compileOnly "io.papermc.paper:paper-api:${project.paper_api_version}"
+	// API do Simple Voice Chat (so para compilar; o plugin real "voicechat" fornece as classes em tempo de execucao)
+	compileOnly "de.maxhenkel.voicechat:voicechat-api:${project.voicechat_api_version}"
+}
+
+// Nucleo compartilhado com o mod Fabric (Java puro; ver ../common).
+sourceSets {
+	main {
+		java.srcDir '../common/src/main/java'
+		resources.srcDir '../common/src/main/resources'
+	}
+}
+
+processResources {
+	def v = project.version
+	inputs.property 'version', v
+	filesMatching('plugin.yml') {
+		expand 'version': v
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.encoding = 'UTF-8'
+	options.release = 21
+}
+
+jar {
+	archiveBaseName = 'celularcraft-paper'
+	from('../LICENSE') {
+		rename { "${it}_celularcraft-paper" }
+	}
+}

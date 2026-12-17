@@ -2,7 +2,7 @@ package com.celularcraft.client;
 
 import com.celularcraft.CelularCraft;
 import com.celularcraft.PhoneManager;
-import com.celularcraft.PhonePayloads;
+import com.celularcraft.Protocol;
 import com.google.gson.*;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -32,11 +32,11 @@ public class PhotoHarness {
 
 	/** Envia uma foto como o cliente real faz: pstart + partes de 30000 bytes. */
 	static void upload(ServerPlayer p, String conv, byte[] png) {
-		int n = (png.length + PhonePayloads.PHOTO_CHUNK - 1) / PhonePayloads.PHOTO_CHUNK;
+		int n = (png.length + Protocol.PHOTO_CHUNK - 1) / Protocol.PHOTO_CHUNK;
 		send(p, "{\"a\":\"pstart\",\"c\":\"" + conv + "\",\"n\":" + n + ",\"sz\":" + png.length + "}");
 		for (int i = 0; i < n; i++) {
-			int from = i * PhonePayloads.PHOTO_CHUNK, to = Math.min(png.length, from + PhonePayloads.PHOTO_CHUNK);
-			pm.onPhotoChunk(p, i, Arrays.copyOfRange(png, from, to));
+			int from = i * Protocol.PHOTO_CHUNK, to = Math.min(png.length, from + Protocol.PHOTO_CHUNK);
+			H.chunk(p, i, Arrays.copyOfRange(png, from, to));
 		}
 	}
 
@@ -52,15 +52,15 @@ public class PhotoHarness {
 		return null;
 	}
 
-	static PhonePayloads.PhotoS2C lastPhoto(ServerPlayer p) {
-		PhonePayloads.PhotoS2C r = null;
-		for (Object o : p.inbox) if (o instanceof PhonePayloads.PhotoS2C s) r = s;
+	static Ev.Photo lastPhoto(ServerPlayer p) {
+		Ev.Photo r = null;
+		for (Object o : p.inbox) if (o instanceof Ev.Photo s) r = s;
 		return r;
 	}
 
-	static List<PhonePayloads.Held> helds(ServerPlayer p) {
-		List<PhonePayloads.Held> l = new ArrayList<>();
-		for (Object o : p.inbox) if (o instanceof PhonePayloads.Held h) l.add(h);
+	static List<Ev.Held> helds(ServerPlayer p) {
+		List<Ev.Held> l = new ArrayList<>();
+		for (Object o : p.inbox) if (o instanceof Ev.Held h) l.add(h);
 		return l;
 	}
 
@@ -70,8 +70,8 @@ public class PhotoHarness {
 		MinecraftServer srv = new MinecraftServer(world);
 		ServerPlayer A = new ServerPlayer(UUID.randomUUID(), "Alice", true), B = new ServerPlayer(UUID.randomUUID(), "Bob", true);
 		ServerPlayer C = new ServerPlayer(UUID.randomUUID(), "Carol", true), V = new ServerPlayer(UUID.randomUUID(), "Vanilla", false);
-		pm.onServerStart(srv);
-		for (ServerPlayer p : List.of(A, B, C, V)) { srv.getPlayerList().players.add(p); pm.onJoin(p); }
+		H.start(srv);
+		for (ServerPlayer p : List.of(A, B, C, V)) { srv.getPlayerList().players.add(p); H.join(p); }
 		String dm = CelularCraft.dmId(A.getUUID().toString(), B.getUUID().toString());
 		byte[] png = fakePng(320, 180, 70000);   // 3 partes
 
@@ -96,11 +96,11 @@ public class PhotoHarness {
 		send(C, "{\"a\":\"pget\",\"id\":\"" + id + "\"}");
 		check("C (de fora da conversa) NAO consegue baixar", lastPhoto(C) == null);
 		for (String bad : List.of("../../data", "..\\..\\x", "ABCDEF0123456789", "0123456789abcde", "0123456789abcdef0", "")) send(B, "{\"a\":\"pget\",\"id\":\"" + bad + "\"}");
-		check("ids invalidos / tentativa de path traversal nao devolvem nada novo", B.inbox.stream().filter(o -> o instanceof PhonePayloads.PhotoS2C).count() == 1);
+		check("ids invalidos / tentativa de path traversal nao devolvem nada novo", B.inbox.stream().filter(o -> o instanceof Ev.Photo).count() == 1);
 		ticks(25);   // nova janela de 1 s
 		B.inbox.clear();
 		for (int i = 0; i < 10; i++) send(B, "{\"a\":\"pget\",\"id\":\"" + id + "\"}");
-		check("limite de downloads: no maximo 4 por segundo", B.inbox.stream().filter(o -> o instanceof PhonePayloads.PhotoS2C).count() == 4);
+		check("limite de downloads: no maximo 4 por segundo", B.inbox.stream().filter(o -> o instanceof Ev.Photo).count() == 4);
 		V.inbox.clear();
 		send(V, "{\"a\":\"pget\",\"id\":\"" + id + "\"}");
 		check("jogador sem a conversa/mod nao recebe a foto", lastPhoto(V) == null);
@@ -117,7 +117,7 @@ public class PhotoHarness {
 		check("foto em grupo: recusada (so conversas privadas)", A.notices.stream().anyMatch(s -> s.contains("conversas privadas")));
 		ticks(200);
 		send(A, "{\"a\":\"pstart\",\"c\":\"" + dm + "\",\"n\":9,\"sz\":250000}");
-		pm.onPhotoChunk(A, 0, new byte[30000]);
+		H.chunk(A, 0, new byte[30000]);
 		check("tamanho acima de 200 KB: recusado", A.notices.stream().anyMatch(s -> s.contains("grande demais")));
 		ticks(200);
 		send(A, "{\"a\":\"pstart\",\"c\":\"" + dm + "\",\"n\":5,\"sz\":70000}");
@@ -140,26 +140,26 @@ public class PhotoHarness {
 		ticks(200);
 		// partes fora de ordem / tamanho errado
 		send(A, "{\"a\":\"pstart\",\"c\":\"" + dm + "\",\"n\":3,\"sz\":70000}");
-		pm.onPhotoChunk(A, 1, new byte[30000]);
-		pm.onPhotoChunk(A, 0, new byte[30000]);
+		H.chunk(A, 1, new byte[30000]);
+		H.chunk(A, 0, new byte[30000]);
 		check("parte fora de ordem cancela o envio (as seguintes sao ignoradas)", Files.list(world.resolve("celularcraft/photos")).count() == cnt0);
 		ticks(200);
 		send(A, "{\"a\":\"pstart\",\"c\":\"" + dm + "\",\"n\":3,\"sz\":70000}");
-		pm.onPhotoChunk(A, 0, new byte[1000]);
+		H.chunk(A, 0, new byte[1000]);
 		check("parte intermediaria menor que 30000: cancelado", Files.list(world.resolve("celularcraft/photos")).count() == cnt0);
-		pm.onPhotoChunk(A, 0, new byte[30000]);
-		pm.onPhotoChunk(A, 1, new byte[30000]);
-		pm.onPhotoChunk(A, 2, new byte[10000]);
+		H.chunk(A, 0, new byte[30000]);
+		H.chunk(A, 1, new byte[30000]);
+		H.chunk(A, 2, new byte[10000]);
 		check("depois de cancelado, partes soltas nao criam foto", Files.list(world.resolve("celularcraft/photos")).count() == cnt0);
-		pm.onPhotoChunk(C, 0, new byte[100]);
-		pm.onPhotoChunk(C, 5, new byte[100]);
+		H.chunk(C, 0, new byte[100]);
+		H.chunk(C, 5, new byte[100]);
 		check("parte de jogador sem envio aberto e ignorada (nada criado, sem aviso)", Files.list(world.resolve("celularcraft/photos")).count() == cnt0 && C.notices.isEmpty());
 		ticks(200);
 		send(A, "{\"a\":\"pstart\",\"c\":\"" + dm + "\",\"n\":3,\"sz\":70000}");
-		pm.onPhotoChunk(A, 0, new byte[30000]);
+		H.chunk(A, 0, new byte[30000]);
 		ticks(700);
-		pm.onPhotoChunk(A, 1, new byte[30000]);
-		pm.onPhotoChunk(A, 2, new byte[10000]);
+		H.chunk(A, 1, new byte[30000]);
+		H.chunk(A, 2, new byte[10000]);
 		check("envio que passa de 30 s expira", Files.list(world.resolve("celularcraft/photos")).count() == cnt0);
 
 		System.out.println("-- politica de quem pode enviar, bloqueio");
@@ -218,10 +218,10 @@ public class PhotoHarness {
 
 		System.out.println("-- cota por jogador");
 		MinecraftServer s2 = new MinecraftServer(Files.createTempDirectory("ccq"));
-		pm.onServerStop(srv);
+		H.stop();
 		ServerPlayer Q = new ServerPlayer(UUID.randomUUID(), "Quota", true), R = new ServerPlayer(UUID.randomUUID(), "Rec", true);
-		pm.onServerStart(s2);
-		for (ServerPlayer p : List.of(Q, R)) { s2.getPlayerList().players.add(p); pm.onJoin(p); }
+		H.start(s2);
+		for (ServerPlayer p : List.of(Q, R)) { s2.getPlayerList().players.add(p); H.join(p); }
 		String dq = CelularCraft.dmId(Q.getUUID().toString(), R.getUUID().toString());
 		send(R, "{\"a\":\"set\",\"k\":\"photos\",\"v\":0}");
 		int ok = 0;
@@ -235,15 +235,15 @@ public class PhotoHarness {
 		check("cota: no maximo 40 fotos por jogador no servidor", ok == 40 && Q.notices.stream().anyMatch(s -> s.contains("Limite de fotos")));
 
 		System.out.println("-- persistencia");
-		pm.onServerStop(s2);
-		pm.onServerStart(s2);
+		H.stop();
+		H.start(s2);
 		R.inbox.clear();
-		pm.onJoin(R);
+		H.join(R);
 		String pid = null;
 		for (var e : lastState(R).getAsJsonArray("convs")) for (var mm : e.getAsJsonObject().getAsJsonArray("msgs")) if (mm.getAsJsonObject().has("ph")) pid = mm.getAsJsonObject().get("ph").getAsString();
 		send(R, "{\"a\":\"pget\",\"id\":\"" + pid + "\"}");
 		check("apos reiniciar o servidor a foto continua disponivel", pid != null && lastPhoto(R) != null);
-		pm.onServerStop(s2);
+		H.stop();
 
 		profile();
 		held();
@@ -253,8 +253,8 @@ public class PhotoHarness {
 		System.out.println("-- perfil, localizacao, cartao");
 		MinecraftServer srv = new MinecraftServer(Files.createTempDirectory("ccpf"));
 		ServerPlayer A = new ServerPlayer(UUID.randomUUID(), "Alice", true), B = new ServerPlayer(UUID.randomUUID(), "Bob", true);
-		pm.onServerStart(srv);
-		for (ServerPlayer p : List.of(A, B)) { srv.getPlayerList().players.add(p); pm.onJoin(p); }
+		H.start(srv);
+		for (ServerPlayer p : List.of(A, B)) { srv.getPlayerList().players.add(p); H.join(p); }
 		String dm = CelularCraft.dmId(A.getUUID().toString(), B.getUUID().toString());
 		send(A, "{\"a\":\"profile\",\"bio\":\"  ola\\u0000  mundo\\n\\u00a7cvermelho   " + "x".repeat(80) + "\",\"banner\":99}");
 		JsonObject sa = lastState(A).getAsJsonObject("settings");
@@ -276,11 +276,11 @@ public class PhotoHarness {
 		check("cartao de perfil: texto vindo do servidor (nome real + frase)", cm.get("k").getAsString().equals("prof") && cm.get("t").getAsString().equals("Perfil de Alice: " + bio));
 		ServerPlayer X = new ServerPlayer(UUID.randomUUID(), "Xis", true);
 		srv.getPlayerList().players.add(X);
-		pm.onJoin(X);
+		H.join(X);
 		send(X, "{\"a\":\"loc\",\"c\":\"" + dm + "\"}");
 		send(X, "{\"a\":\"card\",\"c\":\"" + dm + "\"}");
 		check("quem nao participa da conversa nao consegue compartilhar nela", lastMsg(B, dm).get("k").getAsString().equals("prof") && lastMsg(B, dm).get("t").getAsString().startsWith("Perfil de Alice"));
-		pm.onServerStop(srv);
+		H.stop();
 	}
 
 	static void held() throws Exception {
@@ -288,8 +288,8 @@ public class PhotoHarness {
 		MinecraftServer srv = new MinecraftServer(Files.createTempDirectory("cchd"));
 		ServerPlayer A = new ServerPlayer(UUID.randomUUID(), "Alice", true), B = new ServerPlayer(UUID.randomUUID(), "Bob", true);
 		ServerPlayer V = new ServerPlayer(UUID.randomUUID(), "Vanilla", false);
-		pm.onServerStart(srv);
-		for (ServerPlayer p : List.of(A, B, V)) { srv.getPlayerList().players.add(p); pm.onJoin(p); }
+		H.start(srv);
+		for (ServerPlayer p : List.of(A, B, V)) { srv.getPlayerList().players.add(p); H.join(p); }
 		send(A, "{\"a\":\"hold\",\"v\":true}");
 		check("B (com o mod) recebe que A sacou o celular", helds(B).size() == 1 && helds(B).get(0).id().equals(A.getUUID().toString()) && helds(B).get(0).on());
 		check("A nao recebe o proprio aviso; jogador sem o mod nao recebe nada", helds(A).isEmpty() && V.inbox.isEmpty());
@@ -297,12 +297,12 @@ public class PhotoHarness {
 		check("sacar de novo nao repete o aviso", helds(B).size() == 1);
 		ServerPlayer C = new ServerPlayer(UUID.randomUUID(), "Carol", true);
 		srv.getPlayerList().players.add(C);
-		pm.onJoin(C);
+		H.join(C);
 		check("quem entra depois recebe a lista de quem esta com o celular", helds(C).size() == 1 && helds(C).get(0).on());
 		send(A, "{\"a\":\"hold\",\"v\":false}");
 		check("guardar avisa todos os modados", !helds(B).get(1).on() && helds(C).size() == 2);
 		send(A, "{\"a\":\"hold\",\"v\":true}");
-		pm.onLeave(A);
+		H.leave(A);
 		srv.getPlayerList().players.remove(A);
 		check("sair do jogo com o celular na mao avisa que foi guardado", !helds(B).get(helds(B).size() - 1).on());
 		int antes = helds(C).size();
@@ -310,6 +310,6 @@ public class PhotoHarness {
 		send(B, "{\"a\":\"hold\",\"v\":{\"x\":1}}");
 		send(B, "{\"a\":\"hold\",\"v\":null}");
 		check("valores invalidos de 'hold' equivalem a guardar e nao geram avisos", helds(C).size() == antes);
-		pm.onServerStop(srv);
+		H.stop();
 	}
 }

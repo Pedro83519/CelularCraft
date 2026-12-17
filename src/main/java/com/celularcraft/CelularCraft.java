@@ -2,6 +2,7 @@ package com.celularcraft;
 
 import com.celularcraft.cosmetics.Catalog;
 import com.celularcraft.cosmetics.Limits;
+import com.celularcraft.voice.Voice;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -17,6 +18,7 @@ import org.slf4j.LoggerFactory;
 public class CelularCraft implements ModInitializer {
 	public static final String MOD_ID = "celularcraft";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+	private static volatile Host host;
 
 	public static Identifier id(String path) {
 		return Identifier.fromNamespaceAndPath(MOD_ID, path);
@@ -24,38 +26,45 @@ public class CelularCraft implements ModInitializer {
 
 	/** Id de conversa privada: igual no cliente e no servidor. */
 	public static String dmId(String a, String b) {
-		return a.compareTo(b) < 0 ? "dm:" + a + ":" + b : "dm:" + b + ":" + a;
+		return Protocol.dmId(a, b);
 	}
 
 	@Override
 	public void onInitialize() {
 		Path cfg = FabricLoader.getInstance().getConfigDir().resolve(MOD_ID);
+		Log.setSink((lv, m, t) -> {
+			switch (lv) {
+				case "ERROR" -> LOGGER.error(m, t);
+				case "WARN" -> LOGGER.warn(m);
+				default -> LOGGER.info(m);
+			}
+		});
 		Limits.load(cfg.resolve("cosmetics.json"));
 		Catalog.set(Catalog.load(cfg.resolve("packs"), cfg.resolve("trusted-creators.json")));
-		PayloadTypeRegistry.playC2S().register(PhonePayloads.C2S.TYPE, PhonePayloads.C2S.CODEC);
-		PayloadTypeRegistry.playS2C().register(PhonePayloads.S2C.TYPE, PhonePayloads.S2C.CODEC);
-		PayloadTypeRegistry.playS2C().register(PhonePayloads.Sfx.TYPE, PhonePayloads.Sfx.CODEC);
-		PayloadTypeRegistry.playC2S().register(PhonePayloads.FrameC2S.TYPE, PhonePayloads.FrameC2S.CODEC);
-		PayloadTypeRegistry.playS2C().register(PhonePayloads.FrameS2C.TYPE, PhonePayloads.FrameS2C.CODEC);
+		PayloadTypeRegistry.playC2S().register(CelularPayload.TYPE, CelularPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(CelularPayload.TYPE, CelularPayload.CODEC);
 
-		ServerPlayNetworking.registerGlobalReceiver(PhonePayloads.C2S.TYPE,
-			(payload, context) -> PhoneManager.I.handle(context.player(), payload.json()));
+		// Todo o protocolo passa por celularcraft:main (mesmo formato do plugin Paper). O handshake HELLO/WELCOME
+		// substitui o antigo canSend: so quem completou o handshake e tratado como cliente com o mod.
+		ServerPlayNetworking.registerGlobalReceiver(CelularPayload.TYPE, (payload, context) ->
+			ServerProtocol.receive(host, new FabricHost.FPlayer(context.player()), payload.data(), System.currentTimeMillis()));
 
-		PayloadTypeRegistry.playC2S().register(PhonePayloads.PhotoC2S.TYPE, PhonePayloads.PhotoC2S.CODEC);
-		PayloadTypeRegistry.playS2C().register(PhonePayloads.PhotoS2C.TYPE, PhonePayloads.PhotoS2C.CODEC);
-		PayloadTypeRegistry.playS2C().register(PhonePayloads.Held.TYPE, PhonePayloads.Held.CODEC);
-
-		ServerPlayNetworking.registerGlobalReceiver(PhonePayloads.PhotoC2S.TYPE,
-			(payload, context) -> PhoneManager.I.onPhotoChunk(context.player(), payload.idx(), payload.data()));
-
-		ServerPlayNetworking.registerGlobalReceiver(PhonePayloads.FrameC2S.TYPE,
-			(payload, context) -> PhoneManager.I.onFrame(context.player(), payload.data()));
-
-		ServerLifecycleEvents.SERVER_STARTED.register(PhoneManager.I::onServerStart);
-		ServerLifecycleEvents.SERVER_STOPPING.register(PhoneManager.I::onServerStop);
+		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+			Voice.setLoaded(FabricLoader.getInstance().isModLoaded("voicechat"));
+			host = new FabricHost(server);
+			ServerProtocol.reset();
+			PhoneManager.I.onServerStart(host);
+		});
+		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+			PhoneManager.I.onServerStop();
+			host = null;
+		});
 		ServerTickEvents.END_SERVER_TICK.register(server -> PhoneManager.I.tick());
-		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> PhoneManager.I.onJoin(handler.getPlayer()));
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> PhoneManager.I.onLeave(handler.getPlayer()));
+		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> PhoneManager.I.onJoin(new FabricHost.FPlayer(handler.getPlayer())));
+		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+			ServerProtocol.forget(handler.getPlayer().getUUID());
+			PhoneManager.I.onLeave(new FabricHost.FPlayer(handler.getPlayer()));
+		});
 
 		LOGGER.info("CelularCraft carregado");
 	}

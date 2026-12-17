@@ -1,0 +1,2 @@
+package org.bukkit.entity; import org.bukkit.*;
+public interface Player extends org.bukkit.command.CommandSender { java.util.UUID getUniqueId(); String getName(); Location getLocation(); double getHeight(); GameMode getGameMode(); boolean isInvisible(); boolean isDead(); void sendActionBar(net.kyori.adventure.text.Component c); World getWorld(); void sendPluginMessage(org.bukkit.plugin.Plugin src, String channel, byte[] msg); }
