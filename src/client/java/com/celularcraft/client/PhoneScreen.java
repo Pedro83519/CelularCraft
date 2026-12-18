@@ -434,12 +434,13 @@ public class PhoneScreen extends Screen {
 			if (tall) {
 				// cartao: jogador (avatar + nome + coordenadas)
 				rrect(cx0, gy, cw, 24, 0x55000000);
+				final int playerCardY = gy;   // gy muda logo abaixo (gy += 28): a lambda precisa de uma copia final
 				op((g, mx, my) -> {
 					var pl = Minecraft.getInstance().player;
 					if (pl == null) return;
-					Draw.avatar(g, font, pl.getUUID().toString(), pl.getName().getString(), cx0 + 13, gy + 12, 9, 0x33FFFFFF);
-					g.drawString(font, clip(pl.getName().getString(), cw - 36), cx0 + 27, gy + 4, WHITE, false);
-					g.drawString(font, "X " + pl.getBlockX() + "  Y " + pl.getBlockY() + "  Z " + pl.getBlockZ(), cx0 + 27, gy + 14, 0xFFCCCCCC, false);
+					Draw.avatar(g, font, pl.getUUID().toString(), pl.getName().getString(), cx0 + 13, playerCardY + 12, 9, 0x33FFFFFF);
+					g.drawString(font, clip(pl.getName().getString(), cw - 36), cx0 + 27, playerCardY + 4, WHITE, false);
+					g.drawString(font, "X " + pl.getBlockX() + "  Y " + pl.getBlockY() + "  Z " + pl.getBlockZ(), cx0 + 27, playerCardY + 14, 0xFFCCCCCC, false);
 				});
 				hit(cx0, gy, cw, 24, () -> go(Page.PROFILE));
 				gy += 28;

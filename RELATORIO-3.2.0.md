@@ -1,5 +1,13 @@
-# Relatorio de implementacao - CelularCraft 3.2.0 (rev3)
+# Relatorio de implementacao - CelularCraft 3.2.0 (rev4)
 
+## Revisao 4 - erro de compilacao em `PhoneScreen.java` (`:compileClientJava`, linhas 440-442)
+- **Erro**: `local variables referenced from a lambda expression must be final or effectively final`. A lambda do cartao do jogador na tela inicial usava `gy`, que e alterado logo depois (`gy += 28`).
+- **Correcao** (unica mudanca de codigo): `final int playerCardY = gy;` antes da lambda e `gy` -> `playerCardY` nas 3 linhas dela. O valor capturado e o mesmo de antes (o `gy` do momento em que o cartao e desenhado), entao o desenho nao muda; `gy += 28` continua depois, para a grade de aplicativos.
+- **Reproduzido aqui antes de corrigir** com `javac -XDshould-stop.ifError=FLOW` (a fase de fluxo, onde esse erro e detectado, roda mesmo sem as classes do Minecraft): acusou exatamente as linhas 440, 441 e 442. Depois da correcao, a mesma checagem varreu TODOS os arquivos de `src/client` e `src/main`: nenhum outro erro de lambda/fluxo. Novo `tools/harness/flow-check.sh` repete isso (falha no `PhoneScreen.java` antigo, passa no corrigido).
+- Uma verificacao textual independente (variavel local reatribuida e usada em lambda, por metodo) nao achou mais nada; as 5 suspeitas eram falsos positivos (`bw`/`bh`/`sx` declarados separadamente em cada ramo/laco).
+- **Limite**: lambdas passadas a metodos do Minecraft podem nao ter o corpo analisado sem as classes reais; **o build real do mod continua NAO executado aqui** (sem acesso a Gradle/Fabric/Mojang). Outros erros de `compileClientJava` que dependam de assinaturas do Minecraft so aparecem no Actions.
+
+## Revisao 3 (anterior)
 ## Revisao 3 - falha do Actions #18 (mod Fabric): classes e recursos duplicados
 **Resumo**: a falha NAO foi um defeito de logica em `FabricHost`/`CelularCraft`/`common/`: foi **arquitetural/de entrega**. Comparei o seu repositorio (clone) com o meu projeto: sao identicos **exceto** por 12 arquivos da 3.1 que continuaram em `src/main/` e `tools/harness/stubs/`,
 porque um ZIP extraido por cima nao apaga o que foi movido para `common/`. Os quatro grupos de erros do log sao consequencia disso:
