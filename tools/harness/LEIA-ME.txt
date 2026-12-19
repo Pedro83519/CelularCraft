@@ -21,3 +21,5 @@ com um Gradle local real (so a tarefa verifySourceSeparation; NAO e o build do m
 
 Codigos de saida: run.sh e paper-check.sh devolvem 0 SOMENTE se o javac compilou tudo e (no run.sh) todos os testes passaram.
 Erro de compilacao => codigo real do javac (!= 0) e nenhum "sucesso" e impresso; gson ausente => 2; teste falho => 1.
+
+3.3.0: run.sh tambem compila Pix, PixFont, PixFontData, LookArt, LookState, PhoneSession, ScreenFace, ScreenAnim, PhoneMesh e OffHandPose (todos sem Minecraft) e executa LookHarness; CC_DUMPDIR=<pasta> grava PNGs de teste da tela 3D.

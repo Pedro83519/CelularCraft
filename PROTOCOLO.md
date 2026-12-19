@@ -92,3 +92,10 @@ Nao recebem nenhum quadro, nem tentativa de envio. Recebem apenas o que qualquer
 ## 8. Fora do protocolo (o que **nao** usa este canal)
 - Audio das chamadas: Simple Voice Chat (UDP, porta 24454 por padrao). O CelularCraft so faz a sinalizacao e roteia o audio pela API do SVC.
 - Nada e enviado a servidores de autenticacao; o mod nao faz login.
+
+## 9. Evolucao 3.3.0: capa no HELD (0x17)
+- O corpo do `HELD` (servidor -> cliente) e do comando de hold (cliente -> servidor) ganhou, **no final**, um campo UTF opcional `look` (id da CAPA equipada, ex.: `judelow_case_special`).
+  Regra de evolucao do final do corpo: clientes antigos ignoram o excedente; quadros antigos sem o campo sao lidos como capa padrao.
+- O servidor valida o id contra o catalogo embutido (`data/celularcraft/looks/looks.json`); id invalido, de outra categoria ou acima do limite e **substituido pela capa padrao**. Nada mais dos looks (papel de parede, icones, adesivos...) trafega no protocolo.
+- O servidor reenvia a quem tem o mod quando o jogador saca/guarda **ou troca de capa**; quem entra depois recebe o estado atual dos que estao com o celular na mao.
+- Adesivos nao tem quadro proprio: sao mensagens de texto com o token `[[st:ID]]`.

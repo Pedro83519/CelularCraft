@@ -74,6 +74,8 @@ public class PhoneManager {
 	private final Set<UUID> leaving = ConcurrentHashMap.newKeySet();
 	/** Jogadores com o celular na mao (so avisa quem tem o mod, para o modelo 3D aparecer). */
 	private final Set<UUID> holding = ConcurrentHashMap.newKeySet();
+	/** Capa (id do catalogo de looks) anunciada por quem esta com o celular na mao; so ids validos. */
+	private final Map<UUID, String> heldLook = new ConcurrentHashMap<>();
 
 	// ---- fotos
 	static final int PHOTO_COOLDOWN_TICKS = 200;      // 10 s entre fotos
@@ -114,6 +116,7 @@ public class PhoneManager {
 		lastShare.clear();
 		dlRate.clear();
 		holding.clear();
+		heldLook.clear();
 		modded.clear();
 		announced.clear();
 		dirty = false;
@@ -142,6 +145,7 @@ public class PhoneManager {
 		lastShare.clear();
 		dlRate.clear();
 		holding.clear();
+		heldLook.clear();
 		modded.clear();
 		announced.clear();
 		data = new PhoneData.Data();
@@ -237,6 +241,7 @@ public class PhoneManager {
 		Voice.dropChannels(id);
 		modded.remove(id);
 		announced.remove(id);
+		heldLook.remove(id);
 		if (holding.remove(id) && host != null) broadcastHeld(id, false);
 		if (host != null) {
 			leaving.add(id);   // enquanto avisa os outros, este jogador ja conta como offline
@@ -381,7 +386,7 @@ public class PhoneManager {
 			case "reccancel" -> stopRec(p, false);
 			case "play" -> playAudio(p, str(o, "id"));
 			case "equip" -> equip(p, str(o, "id"));
-			case "hold" -> setHeld(p, o.has("v") && o.get("v").isJsonPrimitive() && o.get("v").getAsBoolean());
+			case "hold" -> setHeld(p, o.has("v") && o.get("v").isJsonPrimitive() && o.get("v").getAsBoolean(), str(o, "look"));
 			case "profile" -> setProfile(p, o);
 			case "block" -> toggleBlock(p, str(o, "id"));
 			case "pstart" -> photoStart(p, str(o, "c"), intOf(o, "n"), intOf(o, "sz"));
@@ -517,15 +522,19 @@ public class PhoneManager {
 	}
 
 	// ------------------------------------------------------------ celular na mao
-	private void setHeld(Host.Player p, boolean on) {
+	private void setHeld(Host.Player p, boolean on, String look) {
 		UUID id = p.uuid();
+		String cleanLook = on && com.celularcraft.looks.PhoneLooks.validCase(look) ? look : "";   // so ids do catalogo; lixo vira capa padrao
+		String before = heldLook.getOrDefault(id, "");
+		if (cleanLook.isEmpty()) heldLook.remove(id);
+		else heldLook.put(id, cleanLook);
 		boolean changed = on ? holding.add(id) : holding.remove(id);
-		if (changed) broadcastHeld(id, on);
+		if (changed || (on && !before.equals(cleanLook))) broadcastHeld(id, on);
 	}
 
 	private void broadcastHeld(UUID id, boolean on) {
 		if (host == null) return;
-		byte[] h = Protocol.held(id.toString(), on);
+		byte[] h = Protocol.held(id.toString(), on, heldLook.getOrDefault(id, ""));
 		for (Host.Player o : host.players()) {
 			if (!o.uuid().equals(id) && hasMod(o)) send(o, h);
 		}
@@ -534,7 +543,7 @@ public class PhoneManager {
 	/** Quem acabou de ser reconhecido como usuario do mod recebe a lista de quem ja esta com o celular na mao. */
 	private void sendHolders(Host.Player p) {
 		for (UUID h : holding) {
-			if (!h.equals(p.uuid()) && online(h) != null) send(p, Protocol.held(h.toString(), true));
+			if (!h.equals(p.uuid()) && online(h) != null) send(p, Protocol.held(h.toString(), true, heldLook.getOrDefault(h, "")));
 		}
 	}
 

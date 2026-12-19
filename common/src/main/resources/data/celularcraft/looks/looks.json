@@ -1,0 +1,736 @@
+{
+ "version": 1,
+ "note": "Catalogo de looks do celular (capas, papeis de parede, icones, molduras, adesivos, temas, efeitos). Gerado por tools/gen_assets.py. Colecoes com criador sao fan-made / nao oficiais.",
+ "collections": [
+  {
+   "id": "classico",
+   "name": "Classico",
+   "creator": "",
+   "fan": false,
+   "color": "#8E8E93"
+  },
+  {
+   "id": "judelow",
+   "name": "Ceu Estrelado",
+   "creator": "Judelow",
+   "fan": true,
+   "color": "#5B4BD6"
+  },
+  {
+   "id": "wemmbu",
+   "name": "Brasa Dourada",
+   "creator": "Wemmbu",
+   "fan": true,
+   "color": "#F28C28"
+  },
+  {
+   "id": "sharpness",
+   "name": "Aco Cristalino",
+   "creator": "Sharpness",
+   "fan": true,
+   "color": "#7FA6C9"
+  }
+ ],
+ "looks": [
+  {
+   "id": "classico_preto",
+   "cat": "case",
+   "coll": "classico",
+   "name": "Preto Classico",
+   "colors": [
+    "#15161A",
+    "#3A3D46",
+    "#8E8E93"
+   ],
+   "motif": "plain",
+   "model": "standard",
+   "unlock": "free"
+  },
+  {
+   "id": "classico_branco",
+   "cat": "case",
+   "coll": "classico",
+   "name": "Branco Gelo",
+   "colors": [
+    "#ECEDEF",
+    "#B9BDC6",
+    "#7A7F89"
+   ],
+   "motif": "plain",
+   "model": "standard",
+   "unlock": "free"
+  },
+  {
+   "id": "classico_azul",
+   "cat": "case",
+   "coll": "classico",
+   "name": "Azul Profundo",
+   "colors": [
+    "#1F4FA8",
+    "#3B82F6",
+    "#BFD9FF"
+   ],
+   "motif": "plain",
+   "model": "standard",
+   "unlock": "photos:3"
+  },
+  {
+   "id": "classico_vermelho",
+   "cat": "case",
+   "coll": "classico",
+   "name": "Vermelho Rubi",
+   "colors": [
+    "#8E1B26",
+    "#FF453A",
+    "#FFC9C4"
+   ],
+   "motif": "plain",
+   "model": "standard",
+   "unlock": "messages:5"
+  },
+  {
+   "id": "classico_menta",
+   "cat": "case",
+   "coll": "classico",
+   "name": "Menta",
+   "colors": [
+    "#1E6B5E",
+    "#34D1B2",
+    "#C8FFF1"
+   ],
+   "motif": "plain",
+   "model": "standard",
+   "unlock": "calls:1"
+  },
+  {
+   "id": "classico_robusta",
+   "cat": "case",
+   "coll": "classico",
+   "name": "Robusta Verde",
+   "colors": [
+    "#2B3A2B",
+    "#5C7F4A",
+    "#D2C46B"
+   ],
+   "motif": "grid",
+   "model": "rugged",
+   "unlock": "photos:20"
+  },
+  {
+   "id": "classico_fina",
+   "cat": "case",
+   "coll": "classico",
+   "name": "Fina Grafite",
+   "colors": [
+    "#24262C",
+    "#4C505C",
+    "#C3C7D1"
+   ],
+   "motif": "plain",
+   "model": "slim",
+   "unlock": "days:3"
+  },
+  {
+   "id": "classico_icons_vidro",
+   "cat": "icons",
+   "coll": "classico",
+   "name": "Icones Vidro",
+   "colors": [
+    "#FFFFFF",
+    "#FFFFFF",
+    "#FFFFFF"
+   ],
+   "motif": "glass",
+   "model": "standard",
+   "unlock": "free"
+  },
+  {
+   "id": "classico_icons_bolha",
+   "cat": "icons",
+   "coll": "classico",
+   "name": "Icones Bolha",
+   "colors": [
+    "#FFFFFF",
+    "#FFFFFF",
+    "#FFFFFF"
+   ],
+   "motif": "circle",
+   "model": "standard",
+   "unlock": "messages:3"
+  },
+  {
+   "id": "classico_frame_anel",
+   "cat": "frame",
+   "coll": "classico",
+   "name": "Anel Simples",
+   "colors": [
+    "#FFFFFF",
+    "#8E8E93",
+    "#FFFFFF"
+   ],
+   "motif": "ring",
+   "model": "standard",
+   "unlock": "free"
+  },
+  {
+   "id": "classico_frame_duplo",
+   "cat": "frame",
+   "coll": "classico",
+   "name": "Anel Duplo",
+   "colors": [
+    "#FFD166",
+    "#FF9F0A",
+    "#FFFFFF"
+   ],
+   "motif": "double",
+   "model": "standard",
+   "unlock": "messages:10"
+  },
+  {
+   "id": "classico_st_coracao",
+   "cat": "sticker",
+   "coll": "classico",
+   "name": "Coracao",
+   "colors": [
+    "#FF4D6D",
+    "#FF8FA3",
+    "#FFFFFF"
+   ],
+   "motif": "heart",
+   "model": "standard",
+   "unlock": "free"
+  },
+  {
+   "id": "classico_st_estrela",
+   "cat": "sticker",
+   "coll": "classico",
+   "name": "Estrela",
+   "colors": [
+    "#FFD166",
+    "#FF9F0A",
+    "#FFFFFF"
+   ],
+   "motif": "star",
+   "model": "standard",
+   "unlock": "messages:3"
+  },
+  {
+   "id": "classico_st_sorriso",
+   "cat": "sticker",
+   "coll": "classico",
+   "name": "Sorriso",
+   "colors": [
+    "#FFD166",
+    "#8A5A00",
+    "#FFFFFF"
+   ],
+   "motif": "smile",
+   "model": "standard",
+   "unlock": "photos:2"
+  },
+  {
+   "id": "judelow_case_1",
+   "cat": "case",
+   "coll": "judelow",
+   "name": "Capa Noite Clara",
+   "colors": [
+    "#1B1F4B",
+    "#5B4BD6",
+    "#F5D76E"
+   ],
+   "motif": "stars",
+   "model": "standard",
+   "unlock": "free"
+  },
+  {
+   "id": "judelow_case_2",
+   "cat": "case",
+   "coll": "judelow",
+   "name": "Capa Constelacao",
+   "colors": [
+    "#5B4BD6",
+    "#1B1F4B",
+    "#F5D76E"
+   ],
+   "motif": "stars",
+   "model": "standard",
+   "unlock": "photos:10"
+  },
+  {
+   "id": "judelow_case_special",
+   "cat": "case",
+   "coll": "judelow",
+   "name": "Capa Lua Minguante",
+   "colors": [
+    "#1B1F4B",
+    "#F5D76E",
+    "#5B4BD6"
+   ],
+   "motif": "stars+",
+   "model": "slim",
+   "unlock": "photos:30"
+  },
+  {
+   "id": "judelow_wall_1",
+   "cat": "wallpaper",
+   "coll": "judelow",
+   "name": "Ceu Estrelado",
+   "colors": [
+    "#1B1F4B",
+    "#5B4BD6",
+    "#F5D76E"
+   ],
+   "motif": "stars",
+   "model": "standard",
+   "unlock": "free"
+  },
+  {
+   "id": "judelow_wall_2",
+   "cat": "wallpaper",
+   "coll": "judelow",
+   "name": "Chuva de Meteoros",
+   "colors": [
+    "#1B1F4B",
+    "#F5D76E",
+    "#5B4BD6"
+   ],
+   "motif": "stars+",
+   "model": "standard",
+   "unlock": "messages:20"
+  },
+  {
+   "id": "judelow_icons",
+   "cat": "icons",
+   "coll": "judelow",
+   "name": "Icones Cometa",
+   "colors": [
+    "#1B1F4B",
+    "#5B4BD6",
+    "#F5D76E"
+   ],
+   "motif": "circle",
+   "model": "standard",
+   "unlock": "photos:5"
+  },
+  {
+   "id": "judelow_frame",
+   "cat": "frame",
+   "coll": "judelow",
+   "name": "Moldura Constelacao",
+   "colors": [
+    "#1B1F4B",
+    "#5B4BD6",
+    "#F5D76E"
+   ],
+   "motif": "stars",
+   "model": "standard",
+   "unlock": "messages:10"
+  },
+  {
+   "id": "judelow_st_1",
+   "cat": "sticker",
+   "coll": "judelow",
+   "name": "Estrela Cadente",
+   "colors": [
+    "#1B1F4B",
+    "#5B4BD6",
+    "#F5D76E"
+   ],
+   "motif": "star",
+   "model": "standard",
+   "unlock": "free"
+  },
+  {
+   "id": "judelow_st_2",
+   "cat": "sticker",
+   "coll": "judelow",
+   "name": "Lua Sorridente",
+   "colors": [
+    "#1B1F4B",
+    "#5B4BD6",
+    "#F5D76E"
+   ],
+   "motif": "moon",
+   "model": "standard",
+   "unlock": "messages:5"
+  },
+  {
+   "id": "judelow_st_3",
+   "cat": "sticker",
+   "coll": "judelow",
+   "name": "Cometa",
+   "colors": [
+    "#1B1F4B",
+    "#5B4BD6",
+    "#F5D76E"
+   ],
+   "motif": "comet",
+   "model": "standard",
+   "unlock": "calls:2"
+  },
+  {
+   "id": "judelow_theme",
+   "cat": "theme",
+   "coll": "judelow",
+   "name": "Tema Meia-noite",
+   "colors": [
+    "#1B1F4B",
+    "#5B4BD6",
+    "#F5D76E"
+   ],
+   "motif": "stars",
+   "model": "standard",
+   "unlock": "days:2"
+  },
+  {
+   "id": "judelow_fx",
+   "cat": "effect",
+   "coll": "judelow",
+   "name": "Estrelas Cadentes",
+   "colors": [
+    "#1B1F4B",
+    "#5B4BD6",
+    "#F5D76E"
+   ],
+   "motif": "stars",
+   "model": "standard",
+   "unlock": "calls:3"
+  },
+  {
+   "id": "wemmbu_case_1",
+   "cat": "case",
+   "coll": "wemmbu",
+   "name": "Capa Brasa",
+   "colors": [
+    "#3A1405",
+    "#F28C28",
+    "#FFD166"
+   ],
+   "motif": "embers",
+   "model": "standard",
+   "unlock": "free"
+  },
+  {
+   "id": "wemmbu_case_2",
+   "cat": "case",
+   "coll": "wemmbu",
+   "name": "Capa Ferreiro",
+   "colors": [
+    "#F28C28",
+    "#3A1405",
+    "#FFD166"
+   ],
+   "motif": "embers",
+   "model": "standard",
+   "unlock": "photos:10"
+  },
+  {
+   "id": "wemmbu_case_special",
+   "cat": "case",
+   "coll": "wemmbu",
+   "name": "Capa Forja Dourada",
+   "colors": [
+    "#3A1405",
+    "#FFD166",
+    "#F28C28"
+   ],
+   "motif": "embers+",
+   "model": "rugged",
+   "unlock": "photos:30"
+  },
+  {
+   "id": "wemmbu_wall_1",
+   "cat": "wallpaper",
+   "coll": "wemmbu",
+   "name": "Forja Acesa",
+   "colors": [
+    "#3A1405",
+    "#F28C28",
+    "#FFD166"
+   ],
+   "motif": "embers",
+   "model": "standard",
+   "unlock": "free"
+  },
+  {
+   "id": "wemmbu_wall_2",
+   "cat": "wallpaper",
+   "coll": "wemmbu",
+   "name": "Cinzas e Brasas",
+   "colors": [
+    "#3A1405",
+    "#FFD166",
+    "#F28C28"
+   ],
+   "motif": "embers+",
+   "model": "standard",
+   "unlock": "messages:20"
+  },
+  {
+   "id": "wemmbu_icons",
+   "cat": "icons",
+   "coll": "wemmbu",
+   "name": "Icones Brasa",
+   "colors": [
+    "#3A1405",
+    "#F28C28",
+    "#FFD166"
+   ],
+   "motif": "diamond",
+   "model": "standard",
+   "unlock": "photos:5"
+  },
+  {
+   "id": "wemmbu_frame",
+   "cat": "frame",
+   "coll": "wemmbu",
+   "name": "Moldura Chama",
+   "colors": [
+    "#3A1405",
+    "#F28C28",
+    "#FFD166"
+   ],
+   "motif": "embers",
+   "model": "standard",
+   "unlock": "messages:10"
+  },
+  {
+   "id": "wemmbu_st_1",
+   "cat": "sticker",
+   "coll": "wemmbu",
+   "name": "Chama",
+   "colors": [
+    "#3A1405",
+    "#F28C28",
+    "#FFD166"
+   ],
+   "motif": "flame",
+   "model": "standard",
+   "unlock": "free"
+  },
+  {
+   "id": "wemmbu_st_2",
+   "cat": "sticker",
+   "coll": "wemmbu",
+   "name": "Bigorna",
+   "colors": [
+    "#3A1405",
+    "#F28C28",
+    "#FFD166"
+   ],
+   "motif": "anvil",
+   "model": "standard",
+   "unlock": "messages:5"
+  },
+  {
+   "id": "wemmbu_st_3",
+   "cat": "sticker",
+   "coll": "wemmbu",
+   "name": "Pepita de Ouro",
+   "colors": [
+    "#3A1405",
+    "#F28C28",
+    "#FFD166"
+   ],
+   "motif": "nugget",
+   "model": "standard",
+   "unlock": "calls:2"
+  },
+  {
+   "id": "wemmbu_theme",
+   "cat": "theme",
+   "coll": "wemmbu",
+   "name": "Tema Forja",
+   "colors": [
+    "#3A1405",
+    "#F28C28",
+    "#FFD166"
+   ],
+   "motif": "embers",
+   "model": "standard",
+   "unlock": "days:2"
+  },
+  {
+   "id": "wemmbu_fx",
+   "cat": "effect",
+   "coll": "wemmbu",
+   "name": "Brasas Subindo",
+   "colors": [
+    "#3A1405",
+    "#F28C28",
+    "#FFD166"
+   ],
+   "motif": "embers",
+   "model": "standard",
+   "unlock": "calls:3"
+  },
+  {
+   "id": "sharpness_case_1",
+   "cat": "case",
+   "coll": "sharpness",
+   "name": "Capa Aco",
+   "colors": [
+    "#1D2530",
+    "#7FA6C9",
+    "#D1243A"
+   ],
+   "motif": "crystals",
+   "model": "standard",
+   "unlock": "free"
+  },
+  {
+   "id": "sharpness_case_2",
+   "cat": "case",
+   "coll": "sharpness",
+   "name": "Capa Cristal",
+   "colors": [
+    "#7FA6C9",
+    "#1D2530",
+    "#D1243A"
+   ],
+   "motif": "crystals",
+   "model": "standard",
+   "unlock": "photos:10"
+  },
+  {
+   "id": "sharpness_case_special",
+   "cat": "case",
+   "coll": "sharpness",
+   "name": "Capa Lamina",
+   "colors": [
+    "#1D2530",
+    "#D1243A",
+    "#7FA6C9"
+   ],
+   "motif": "crystals+",
+   "model": "blade",
+   "unlock": "photos:30"
+  },
+  {
+   "id": "sharpness_wall_1",
+   "cat": "wallpaper",
+   "coll": "sharpness",
+   "name": "Cristais",
+   "colors": [
+    "#1D2530",
+    "#7FA6C9",
+    "#D1243A"
+   ],
+   "motif": "crystals",
+   "model": "standard",
+   "unlock": "free"
+  },
+  {
+   "id": "sharpness_wall_2",
+   "cat": "wallpaper",
+   "coll": "sharpness",
+   "name": "Fio da Lamina",
+   "colors": [
+    "#1D2530",
+    "#D1243A",
+    "#7FA6C9"
+   ],
+   "motif": "crystals+",
+   "model": "standard",
+   "unlock": "messages:20"
+  },
+  {
+   "id": "sharpness_icons",
+   "cat": "icons",
+   "coll": "sharpness",
+   "name": "Icones Facetados",
+   "colors": [
+    "#1D2530",
+    "#7FA6C9",
+    "#D1243A"
+   ],
+   "motif": "diamond",
+   "model": "standard",
+   "unlock": "photos:5"
+  },
+  {
+   "id": "sharpness_frame",
+   "cat": "frame",
+   "coll": "sharpness",
+   "name": "Moldura Facetada",
+   "colors": [
+    "#1D2530",
+    "#7FA6C9",
+    "#D1243A"
+   ],
+   "motif": "crystals",
+   "model": "standard",
+   "unlock": "messages:10"
+  },
+  {
+   "id": "sharpness_st_1",
+   "cat": "sticker",
+   "coll": "sharpness",
+   "name": "Cristal",
+   "colors": [
+    "#1D2530",
+    "#7FA6C9",
+    "#D1243A"
+   ],
+   "motif": "crystal",
+   "model": "standard",
+   "unlock": "free"
+  },
+  {
+   "id": "sharpness_st_2",
+   "cat": "sticker",
+   "coll": "sharpness",
+   "name": "Lamina",
+   "colors": [
+    "#1D2530",
+    "#7FA6C9",
+    "#D1243A"
+   ],
+   "motif": "blade",
+   "model": "standard",
+   "unlock": "messages:5"
+  },
+  {
+   "id": "sharpness_st_3",
+   "cat": "sticker",
+   "coll": "sharpness",
+   "name": "Brilho",
+   "colors": [
+    "#1D2530",
+    "#7FA6C9",
+    "#D1243A"
+   ],
+   "motif": "sparkle",
+   "model": "standard",
+   "unlock": "calls:2"
+  },
+  {
+   "id": "sharpness_theme",
+   "cat": "theme",
+   "coll": "sharpness",
+   "name": "Tema Aco",
+   "colors": [
+    "#1D2530",
+    "#7FA6C9",
+    "#D1243A"
+   ],
+   "motif": "crystals",
+   "model": "standard",
+   "unlock": "days:2"
+  },
+  {
+   "id": "sharpness_fx",
+   "cat": "effect",
+   "coll": "sharpness",
+   "name": "Brilho de Lamina",
+   "colors": [
+    "#1D2530",
+    "#7FA6C9",
+    "#D1243A"
+   ],
+   "motif": "crystals",
+   "model": "standard",
+   "unlock": "calls:3"
+  }
+ ]
+}

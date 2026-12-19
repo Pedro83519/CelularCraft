@@ -1,4 +1,4 @@
-# CelularCraft 3.2.0 (Minecraft 1.21.11)
+# CelularCraft 3.3.0 (Minecraft 1.21.11)
 
 Celular no Minecraft: **celular 3D na mao**, **Camera**, **Galeria**, **Perfil**, **Compartilhar**, mensagens, contatos, grupos, chamadas de voz,
 videochamada, temas e cosmeticos gratuitos.
@@ -20,10 +20,25 @@ Os dois lados falam o protocolo `celularcraft:main` ([PROTOCOLO.md](PROTOCOLO.md
 > desenvolvimento nao alcanca `services.gradle.org`, os repositorios do Fabric/Mojang/PaperMC nem o Maven Central, entao
 > **`./gradlew build` nao foi executado em nenhum dos dois componentes**. Por isso **nao ha `.jar` do mod nem do plugin nesta entrega**: eles so devem existir
 > depois que o seu GitHub Actions (`.github/workflows/build.yml`, que agora compila os dois) terminar com sucesso.
-> O que foi feito: verificacao de sintaxe de todos os fontes, **394 verificacoes com stubs** (mais 16 do guarda de separacao com Gradle real) (`tools/harness`) da logica compartilhada
+> O que foi feito: verificacao de sintaxe de todos os fontes, **480 verificacoes com stubs** (mais 16 do guarda de separacao com Gradle real) (`tools/harness`) da logica compartilhada
 > (servidor, protocolo, cosmeticos, galeria, geometria) e uma checagem de tipos do plugin contra substitutos escritos a mao da API do Bukkit.
 > **Stubs nao provam compatibilidade com Minecraft, Fabric nem Paper reais.** Nao houve teste Fabric↔Paper real, nem chamada real com
-> Simple Voice Chat. Detalhes: `TESTES.md` e `RELATORIO-3.2.0.md`.
+> Simple Voice Chat. Detalhes: `TESTES.md` e `RELATORIO-3.3.0.md`.
+
+## Novidades da 3.3.0 (leia `RELATORIO-3.3.0.md`)
+- **Celular na mao ESQUERDA (conceito de off hand)**, sem tocar no item real da off hand: 1a pessoa com o seu braco esquerdo e o celular preso a mao; 3a pessoa com o braco esquerdo
+  levantado em pose de uso (Mixin em `HumanoidModel.setupAnim`, com falha silenciosa) e o celular calculado na posicao da mao. Sem o Mixin (ou com item na off hand, nadando, voando, dormindo, montado) o celular volta a ficar na frente do corpo (modo 3.1/3.2).
+  **Nao e um item registrado**: funciona sem Fabric no servidor. Com o plugin, os outros veem o celular **e a capa** que voce equipou. **NAO foi testado no jogo** - a posicao exata pode precisar de ajuste (Opcoes do celular > Tela 3D: tamanho e posicao).
+- **Modelo 3D v2**: bordas, vidro, modulo de camera com lentes e flash, botoes laterais, alto-falante; 4 formatos (padrao, fina, robusta, lamina) e 16 texturas de capa.
+- **Tela 3D viva**: a tela do modelo mostra o ULTIMO aplicativo/pagina (renderizada pelo cliente, nao e uma imagem fixa); com o celular guardado/em repouso a tela fica escurecida e acende ao usar. Fechar a interface **nao reinicia** a tela para o inicio.
+- **Sessao persistente**: ultima pagina, conversa, contato, aba, rolagem e aba de looks sao salvos por servidor (`config/celularcraft/session.json`) e restaurados ao reentrar.
+- **Looks (aplicativo novo)**: 50 itens em 4 colecoes - Classico, e as **fan-made / nao oficiais** Judelow ("Ceu Estrelado"), Wemmbu ("Brasa Dourada") e Sharpness ("Aco Cristalino"): capas (inclusive 1 modelo 3D especial por criador), papeis de parede, icones, molduras de perfil, adesivos, temas de interface e efeitos animados.
+  Tudo e arte original gerada por `tools/gen_assets.py`/`LookArt`; **sem logos, skins, fotos ou material dos criadores e sem vinculo com eles**. Gratuitos; liberam por marcos locais (fotos, mensagens, ligacoes, dias de uso) - honra do cliente, **nao e anti-cheat**; "Liberar todos (teste)" em Tela 3D.
+  So a **capa** e sincronizada para outros jogadores (campo `look` no HELD, validado pelo servidor contra o catalogo); o resto e local.
+- **Adesivos** no chat (botao de brilho): enviados como texto `[[st:ID]]`; quem nao tem o mod ve o texto cru.
+- **Fotos por jogador**: `celularcraft/photos/<servidor>/<jogador>/`; fotos da versao anterior sao movidas sozinhas para a pasta do jogador atual na primeira entrada. Miniaturas com data.
+- **Tela 3D / teclas**: Config. > "Tela 3D, teclas e mais": celular 3D, efeitos, botao fechar rapido, tamanho (70-130%), posicao lado/altura, liberar looks (teste). Teclas se mudam em Controles > CelularCraft.
+- **Nao implementado**: escala (zoom) da interface interativa do celular (segue a "Escala da GUI" do Minecraft); anti-cheat dos desbloqueios; ver "Limites conhecidos" no relatorio.
 
 ## Requisitos
 - **Cliente:** Minecraft Java 1.21.11, Fabric Loader 0.20.1+, Fabric API 0.141.7+1.21.11. Simple Voice Chat (opcional, so para chamadas/audios).
@@ -32,11 +47,11 @@ Os dois lados falam o protocolo `celularcraft:main` ([PROTOCOLO.md](PROTOCOLO.md
 
 ## Instalacao - CLIENTE (jogador)
 1. Instale o Fabric Loader e o Fabric API para 1.21.11.
-2. Coloque o `.jar` do mod (`build/libs/<nome>-3.2.0.jar`, sem `-sources`) em `mods/`. (Opcional: Simple Voice Chat, mesma pasta.)
+2. Coloque o `.jar` do mod (`build/libs/<nome>-3.3.0.jar`, sem `-sources`) em `mods/`. (Opcional: Simple Voice Chat, mesma pasta.)
 3. Entre no servidor. O mod descobre sozinho o que o servidor oferece (veja "Tres modos").
 
 ## Instalacao - SERVIDOR Paper/Purpur
-1. Coloque `celularcraft-paper-3.2.0.jar` (o plugin) em `plugins/` e reinicie. **Nao instale Fabric/mod no servidor.**
+1. Coloque `celularcraft-paper-3.3.0.jar` (o plugin) em `plugins/` e reinicie. **Nao instale Fabric/mod no servidor.**
 2. (Opcional, para chamadas) instale o plugin **Simple Voice Chat** (versao para Paper/Bukkit, API 2.5.0) e abra a porta UDP dele (padrao 24454). O CelularCraft detecta o plugin `voicechat` e se integra sozinho; sem ele, tudo o mais continua funcionando.
 3. Confira com `/celularcraft status` (permissao `celularcraft.admin`, padrao: operadores): mostra versao do protocolo, jogadores com o mod, quadros aceitos/descartados, estado do Simple Voice Chat e do catalogo de cosmeticos.
 4. Arquivos criados em `plugins/CelularCraft/`: `data/` (mensagens, grupos, perfis, fotos, cosmeticos equipados), `cosmetics.json` (limites de particulas, opcional), `packs/` (pacotes de cosmeticos), `trusted-creators.json` (opcional). `/celularcraft reload` recarrega pacotes e limites.
@@ -116,7 +131,7 @@ Sem moeda, compra, assinatura ou bloqueio. **48 itens em 9 colecoes** e **6 posi
 A camera comeca desligada. Ao liga-la, o mod envia ~4 quadros/s da imagem do seu mundo (96 px, PNG, sem HUD nem celular); aparece "AO VIVO" enquanto envia. Nada e gravado.
 
 ## Limites conhecidos
-- O celular 3D e um modelo simples (caixa texturizada), nao tem animacao de braco/dedos; a posicao na mao foi calculada, **nao ajustada no jogo** — pode precisar de ajuste fino (constantes em `HeldPhoneRenderer`).
+- A posicao do celular na mao e a pose do braco foram **calculadas, nao ajustadas no jogo** (3.3.0): podem precisar de ajuste (`OffHandPose`, `HeldPhoneRenderer`, opcoes de tamanho/posicao). Sem dedos animados.
 - Foto e tirada na resolucao da janela reduzida a ~400 px; nao ha filtros, zoom nem selfie.
 - Fotos so em conversas privadas (nao em grupos). Fotos recebidas ficam so na memoria ate "Salvar na galeria".
 - Mensagens locais so no formato padrao do `/msg`. Nao ha envio com Enter (use o botao).
@@ -128,9 +143,9 @@ A camera comeca desligada. Ao liga-la, o mod envia ~4 quadros/s da imagem do seu
 
 ## Compilar e testar
 - **Mod Fabric:** na raiz, `./gradlew build` -> `build/libs/*.jar` (use o que nao termina em `-sources`).
-- **Plugin Paper/Purpur:** `cd paper-plugin && ./gradlew build` -> `paper-plugin/build/libs/celularcraft-paper-3.2.0.jar`. Ele compila `common/` (Java puro + Gson) junto, sem Minecraft.
+- **Plugin Paper/Purpur:** `cd paper-plugin && ./gradlew build` -> `paper-plugin/build/libs/celularcraft-paper-3.3.0.jar`. Ele compila `common/` (Java puro + Gson) junto, sem Minecraft.
 - **GitHub Actions** (`.github/workflows/build.yml`) tem jobs separados: `validate-wrappers` (confere os DOIS Gradle Wrappers: raiz e `paper-plugin/`), `build-mod` e `build-plugin` (independentes: se um falhar, o artifact do outro continua disponivel;
   cada um confere que o JAR existe e contem `fabric.mod.json` / `plugin.yml` e a classe principal; artifacts `celularcraft-mod-jar` e `celularcraft-plugin-jar`) e `release` (so em tags `v*` e **somente se os dois builds passaram** e os dois JARs existem).
 - Testes com stubs: `bash tools/harness/run.sh`; checagem de tipos do plugin contra stubs do Bukkit: `bash tools/harness/paper-check.sh`. Os dois scripts **param com codigo != 0 em qualquer erro de compilacao** (codigo real do `javac`) e so imprimem sucesso se tudo compilou e os testes passaram (veja `tools/harness/LEIA-ME.txt` e `TESTES.md`).
 - Organizacao: `common/` (codigo compartilhado, sem Minecraft), `src/` (mod Fabric), `paper-plugin/` (plugin), `docs/`, `exemplos/`, `tools/`.
-- Documentos: `PROTOCOLO.md`, `ARQUITETURA-3.2.md`, `RELATORIO-3.2.0.md`, `TESTES.md`, `docs/PACOTES.md`, `paper-plugin/README.md`; historico: `RELATORIO-3.1.0.md`, `ARQUITETURA-3.1.md`, `ARQUITETURA-3.0.md`.
+- Documentos: `PROTOCOLO.md`, `ARQUITETURA-3.3.md`, `ARQUITETURA-3.2.md`, `RELATORIO-3.3.0.md`, `RELATORIO-3.2.0.md`, `TESTES.md`, `docs/PACOTES.md`, `paper-plugin/README.md`; historico: `RELATORIO-3.1.0.md`, `ARQUITETURA-3.1.md`, `ARQUITETURA-3.0.md`.

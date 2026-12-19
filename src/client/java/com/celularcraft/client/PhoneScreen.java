@@ -3,6 +3,9 @@ package com.celularcraft.client;
 import com.celularcraft.CelularCraft;
 import com.celularcraft.cosmetics.Catalog;
 import com.celularcraft.cosmetics.Slot;
+import com.celularcraft.looks.PhoneLooks;
+import com.celularcraft.looks.PhoneLooks.Cat;
+import com.celularcraft.looks.PhoneLooks.Look;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.ChatFormatting;
@@ -32,7 +35,7 @@ import java.util.Set;
  * usam botoes invisiveis por cima. O estado vem sempre do servidor (ClientState).
  */
 public class PhoneScreen extends Screen {
-	private enum Page { HOME, MESSAGES, CHAT, CONTACTS, CALLS, GROUP, APPEARANCE, COSMETICS, SETTINGS, CALL, CAMERA, GALLERY, PHOTO, PROFILE, CONTACT, SHARE }
+	private enum Page { HOME, MESSAGES, CHAT, CONTACTS, CALLS, GROUP, APPEARANCE, COSMETICS, SETTINGS, CALL, CAMERA, GALLERY, PHOTO, PROFILE, CONTACT, SHARE, LOOKS, STICKERS, DISPLAY }
 
 	private interface Op {
 		void draw(GuiGraphics g, int mx, int my);
@@ -69,6 +72,15 @@ public class PhoneScreen extends Screen {
 	private String bioDraft = null;
 	private int profileTab = 0;
 	private Page contactFrom = Page.CONTACTS;
+	// ---- 3.3.0: sessao (ultimo aplicativo) e looks
+	private int lookTab = 0, lookColl = 0;
+	private boolean restored = false, restorePending = false;
+	private static final Set<String> PAGE_NAMES = new HashSet<>();
+
+	static {
+		for (Page pg : Page.values()) PAGE_NAMES.add(pg.name());
+	}
+
 	private int px, py, ph, cx0, cx1, cw, y0, y1;
 	private Theme t = Theme.get(0);
 	/** true depois do primeiro init(): no 1.21.11 `minecraft` nunca e null, entao este flag substitui essa checagem. */
@@ -136,7 +148,87 @@ public class PhoneScreen extends Screen {
 	public void onState() {
 		if (!built) return; // ainda nao inicializada (HUD): init(w, h) ainda nao rodou
 		syncCallPage();
+		if (restorePending) finishRestore();
 		rebuildWidgets();
+	}
+
+	// ====================================================================== sessao (ultimo aplicativo)
+	private PhoneSession.Entry sessionEntry() {
+		PhoneSession.Entry e = new PhoneSession.Entry();
+		e.page = page.name();
+		e.convId = convId;
+		e.convTitle = convTitle;
+		e.contactId = contactId;
+		e.profileTab = profileTab;
+		e.cosSlot = cosSlot;
+		e.scroll = scroll;
+		e.listScroll = listScroll;
+		e.lookTab = lookTab;
+		e.lookColl = lookColl;
+		return e;
+	}
+
+	private void saveSession() {
+		LiveSession.update(sessionEntry());
+	}
+
+	/** Paginas transitorias nao sao restauradas: voltam para a pagina "mae" do mesmo aplicativo. */
+	private static Page restorable(Page p) {
+		return switch (p) {
+			case CALL, SHARE -> Page.HOME;
+			case PHOTO -> Page.GALLERY;
+			case STICKERS -> Page.CHAT;
+			default -> p;
+		};
+	}
+
+	/** Volta exatamente para onde o jogador parou (aplicativo, pagina, aba, rolagem), validando tudo. */
+	private void restoreSession() {
+		PhoneSession.Entry e = LiveSession.current();
+		if (!PhoneSession.valid(e.page, PAGE_NAMES)) return;
+		Page p = restorable(Page.valueOf(e.page));
+		convId = e.convId;
+		convTitle = e.convTitle;
+		contactId = e.contactId;
+		profileTab = Math.min(1, e.profileTab);
+		cosSlot = e.cosSlot;
+		lookTab = e.lookTab;
+		lookColl = e.lookColl;
+		scroll = e.scroll;
+		listScroll = e.listScroll;
+		page = p;
+		pageAt = System.currentTimeMillis() - 1000;   // sem animacao de entrada ao restaurar
+		restorePending = p == Page.CHAT || p == Page.CONTACT;
+		if (restorePending) finishRestore();
+	}
+
+	/** Conversa/contato salvos so valem se ainda existirem; enquanto o estado nao chegou, espera. */
+	private void finishRestore() {
+		boolean haveState = ClientState.state.has("convs");
+		if (page == Page.CHAT) {
+			if (!haveState && ServerSupport.status() != ServerSupport.Status.UNSUPPORTED) return;
+			if (findConv() == null) {
+				page = Page.MESSAGES;
+				convId = "";
+				scroll = 0;
+			}
+		} else if (page == Page.CONTACT) {
+			if (!haveState && ServerSupport.status() != ServerSupport.Status.UNSUPPORTED) return;
+			boolean found = false;
+			for (var el : arr("contacts")) if (str(el.getAsJsonObject(), "id").equals(contactId)) found = true;
+			if (!found) {
+				page = Page.CONTACTS;
+				contactId = "";
+			}
+		}
+		restorePending = false;
+		saveSession();
+	}
+
+	@Override
+	public void removed() {
+		saveSession();
+		LiveSession.flush();
 	}
 
 	/**
@@ -148,6 +240,7 @@ public class PhoneScreen extends Screen {
 		boolean has = ClientState.call() != null;
 		if (!has && page == Page.CALL) page = Page.HOME;
 		else if (has && (!hadCall || ClientState.ringingIn())) page = Page.CALL;
+		if (has && !hadCall) Looks.record(LookState.Stat.CALLS);
 		hadCall = has;
 	}
 
@@ -251,7 +344,7 @@ public class PhoneScreen extends Screen {
 	private static int depth(Page p) {
 		return switch (p) {
 			case HOME -> 0;
-			case CHAT, PHOTO, CONTACT -> 2;
+			case CHAT, PHOTO, CONTACT, STICKERS -> 2;
 			default -> 1;
 		};
 	}
@@ -273,6 +366,7 @@ public class PhoneScreen extends Screen {
 		search = "";
 		pageAt = System.currentTimeMillis();
 		if (p == Page.CALLS) ClientState.markCallsSeen();
+		saveSession();
 		rebuildWidgets();
 	}
 
@@ -281,7 +375,11 @@ public class PhoneScreen extends Screen {
 	protected void init() {
 		ops.clear();
 		maxScroll = 0;
-		t = ClientState.theme();
+		t = Looks.theme();
+		if (!restored) {
+			restored = true;
+			restoreSession();
+		}
 		// celular "na mao": canto inferior esquerdo, acima da hotbar
 		ph = Math.min(272, this.height - 36);
 		px = Math.max(6, this.width / 2 - 91 - PW - 14);
@@ -313,6 +411,9 @@ public class PhoneScreen extends Screen {
 			case PROFILE -> profilePage();
 			case CONTACT -> contactPage();
 			case SHARE -> sharePage();
+			case LOOKS -> looksPage();
+			case STICKERS -> stickersPage();
+			case DISPLAY -> displayPage();
 		}
 		if (page == Page.CALLS) ClientState.markCallsSeen();
 		built = true;
@@ -322,9 +423,14 @@ public class PhoneScreen extends Screen {
 		final Page p = page;
 		final Theme th = t;
 		final int[] wall = Theme.wallpaper(ClientState.setInt("wallpaper"));
+		final Look wallLook = Looks.selected(Cat.WALLPAPER);
 		op((g, mx, my) -> {
 			Draw.rrect(g, px - 4, py - 4, PW + 8, ph + 8, 0xFF08080B);
-			if (p == Page.HOME) g.fillGradient(px + 1, py + 1, px + PW - 1, py + ph - 1, wall[0], wall[1]);
+			if (p == Page.HOME) {
+				PixTextures.Tex wt = wallLook == null ? null : PixTextures.get("wall:" + wallLook.id(), PW, ph, pxl -> LookArt.wallpaper(pxl, wallLook, 0, 0, PW, ph));
+				if (wt != null) PixTextures.draw(g, wt, px, py, PW, ph);
+				else g.fillGradient(px + 1, py + 1, px + PW - 1, py + ph - 1, wall[0], wall[1]);
+			}
 			else if (p == Page.CALL) g.fillGradient(px + 1, py + 1, px + PW - 1, py + ph - 1, 0xFF1F2A33, 0xFF080C10);
 			else if (p == Page.CAMERA) g.fillGradient(px + 1, py + 1, px + PW - 1, py + ph - 1, 0xFF161B22, 0xFF06080B);
 			else if (p == Page.PHOTO) Draw.rrect(g, px, py, PW, ph, 0xFF050607);
@@ -335,7 +441,13 @@ public class PhoneScreen extends Screen {
 		final int bar = isDark(p) ? WHITE : t.text();
 		op((g, mx, my) -> g.drawString(font, LocalTime.now().format(HM), px + 8, py + 3, bar, false));
 		if (ClientState.isLocal()) text("LOCAL", px + 46, py + 3, bar);
-		if (ClientState.setBool("dnd", false)) icon("bell_off", px + PW - 20, py + 2, 10, !onDark || (!isDark(p) && t.light()));
+		if (ClientState.setBool("dnd", false)) icon("bell_off", px + PW - 26, py + 2, 10, !onDark || (!isDark(p) && t.light()));
+		// fechar rapido (o celular continua na mao; para guardar use a tecla O)
+		if (ClientConfig.quickClose) {
+			final int qx = px + PW - 12, qy = py + 1;
+			op((g, mx, my) -> g.drawString(font, "x", qx + 3, qy + 2, over(mx, my, qx, qy, 11, 11) ? RED : Draw.withAlpha(bar, 0xAA), false));
+			hit(qx, qy, 11, 11, this::onClose);
+		}
 		// barra inferior = botao "inicio"
 		op((g, mx, my) -> Draw.rrect(g, px + PW / 2 - 20, py + ph - 8, 40, 3, Draw.withAlpha(bar, over(mx, my, px + PW / 2 - 24, py + ph - 13, 48, 13) ? 0xFF : 0x99)));
 		hit(px + PW / 2 - 24, py + ph - 13, 48, 13, () -> {
@@ -367,6 +479,8 @@ public class PhoneScreen extends Screen {
 			}
 			case PHOTO -> go(photoFromChat ? Page.CHAT : Page.GALLERY);
 			case SHARE -> go(!sharePhoto.isEmpty() && !viewName.isEmpty() ? Page.PHOTO : Page.HOME);
+			case STICKERS -> go(Page.CHAT);
+			case DISPLAY -> go(Page.SETTINGS);
 			default -> go(Page.HOME);
 		}
 	}
@@ -439,6 +553,7 @@ public class PhoneScreen extends Screen {
 					var pl = Minecraft.getInstance().player;
 					if (pl == null) return;
 					Draw.avatar(g, font, pl.getUUID().toString(), pl.getName().getString(), cx0 + 13, playerCardY + 12, 9, 0x33FFFFFF);
+					drawFrame(g, cx0 + 13, playerCardY + 12, 9);
 					g.drawString(font, clip(pl.getName().getString(), cw - 36), cx0 + 27, playerCardY + 4, WHITE, false);
 					g.drawString(font, "X " + pl.getBlockX() + "  Y " + pl.getBlockY() + "  Z " + pl.getBlockZ(), cx0 + 27, playerCardY + 14, 0xFFCCCCCC, false);
 				});
@@ -455,6 +570,7 @@ public class PhoneScreen extends Screen {
 		if (!local) apps.add(new AppDef("Compartilhar", "share", 0xFF14B8A6, Page.SHARE, 0));
 		apps.add(new AppDef("Aparencia", "palette", 0xFFFF2D55, Page.APPEARANCE, 0));
 		apps.add(new AppDef("Cosmeticos", "sparkle", 0xFFFFB020, Page.COSMETICS, 0));
+		apps.add(new AppDef("Looks", "star", 0xFFFF7A18, Page.LOOKS, 0));
 		apps.add(new AppDef("Config.", "gear", 0xFF8E8E93, Page.SETTINGS, 0));
 		List<AppDef> dock = new ArrayList<>();
 		dock.add(new AppDef("Mensagens", "message", 0xFF3B82F6, Page.MESSAGES, ClientState.totalUnread()));
@@ -476,6 +592,7 @@ public class PhoneScreen extends Screen {
 		int pitch = Math.max(32, Math.min(46, (gridBottom - gy) / rows));
 		int size = pitch >= 40 ? 30 : pitch >= 36 ? 26 : 24;
 		int colW = cw / 3;
+		final String shape = Looks.iconShape();
 		for (int i = 0; i < apps.size(); i++) {
 			AppDef app = apps.get(i);
 			int tx = cx0 + (i % 3) * colW + (colW - size) / 2;
@@ -489,7 +606,7 @@ public class PhoneScreen extends Screen {
 				int oy = Math.round((1f - e) * 7);
 				boolean hov = over(mx, my, tx, ty, size, size);
 				int a = (int) (255 * e);
-				Draw.rrect(g, tx, ty + oy - (hov ? 1 : 0), size, size, Draw.withAlpha(hov ? Draw.lighten(app.color()) : app.color(), a));
+				Draw.iconShape(g, shape, tx, ty + oy - (hov ? 1 : 0), size, Draw.withAlpha(hov ? Draw.lighten(app.color()) : app.color(), a));
 				int is = size * 3 / 5;
 				Draw.icon(g, app.icon(), tx + (size - is) / 2, ty + oy + (size - is) / 2 - (hov ? 1 : 0), is, false);
 				String nm = clip(app.name(), colW);
@@ -511,7 +628,7 @@ public class PhoneScreen extends Screen {
 			int ty = dockY + (dockH - dsize) / 2;
 			op((g, mx, my) -> {
 				boolean hov = over(mx, my, tx, ty, dsize, dsize);
-				Draw.rrect(g, tx, ty - (hov ? 1 : 0), dsize, dsize, hov ? Draw.lighten(app.color()) : app.color());
+				Draw.iconShape(g, shape, tx, ty - (hov ? 1 : 0), dsize, hov ? Draw.lighten(app.color()) : app.color());
 				Draw.icon(g, app.icon(), tx + 4, ty + 4 - (hov ? 1 : 0), 14, false);
 			});
 			hit(tx, ty, dsize, dsize, () -> go(app.page()));
@@ -591,6 +708,7 @@ public class PhoneScreen extends Screen {
 		if (msgs.size() == 0) return "";
 		JsonObject m = msgs.get(msgs.size() - 1).getAsJsonObject();
 		int a = m.get("a").getAsInt();
+		if (PhoneLooks.stickerOf(str(m, "t")) != null) return "[Adesivo]";
 		return a > 0 ? "[Audio " + fmtSec(a / 50) + "]" : str(m, "t");
 	}
 
@@ -707,6 +825,21 @@ public class PhoneScreen extends Screen {
 				text("Audio " + dur, bx + 28, ay - 4, fg);
 				text(time, bx + bw - tw - 5, by + bh - 10, subc);
 				cy = by - 3;
+			} else if (PhoneLooks.stickerOf(str(m, "t")) != null) {
+				// adesivo (look): figura sem balao
+				final Look stk = PhoneLooks.stickerOf(str(m, "t"));
+				int bh = nameH + 44;
+				if (cy - bh < top) break;
+				int by = cy - bh;
+				int bx = mine ? cx1 - 44 : cx0;
+				if (nameH > 0) text(clip(who, 60), bx + 2, by + 1, t.accent());
+				final int sy = by + nameH + 2;
+				op((g, mx, my) -> {
+					PixTextures.Tex tx = PixTextures.get("st:" + stk.id(), 40, 40, pxl -> LookArt.sticker(pxl, stk, 20, 20, 18));
+					if (tx != null) PixTextures.draw(g, tx, bx, sy, 40, 40);
+				});
+				text(time, bx + (mine ? 44 - tw : 0), by + bh - 9, t.sub());
+				cy = by - 3;
 			} else {
 				boolean special = kind.equals("loc") || kind.equals("prof");
 				int extra = special ? 12 : 0;
@@ -767,8 +900,10 @@ public class PhoneScreen extends Screen {
 			iconBtn("send", cx1 - 12, by + 9, 16, t.accent(), false, () -> send("recstop", null));
 		} else {
 			boolean canPhoto = dm && ServerSupport.status() == ServerSupport.Status.SUPPORTED;
-			int left = canPhoto ? 20 : 0;
+			int left = (canPhoto ? 20 : 0) + 20;
 			int ew = cw - 44 - left;
+			final int stX = cx0 + (canPhoto ? 28 : 8);
+			iconBtn("sparkle", stX, by + 9, 16, t.surface2(), t.light(), () -> go(Page.STICKERS));
 			if (canPhoto) {
 				iconBtn("image", cx0 + 8, by + 9, 16, t.surface2(), t.light(), () -> {
 					sendConv = convId;
@@ -799,6 +934,7 @@ public class PhoneScreen extends Screen {
 				o.addProperty("c", convId);
 				o.addProperty("t", s);
 				send("msg", o);
+				Looks.record(LookState.Stat.MESSAGES);
 				draft = "";
 				box.setValue("");
 				scroll = 0;
@@ -1091,12 +1227,217 @@ public class PhoneScreen extends Screen {
 		picker("Toque", tones, "tone", p0);
 		picker("Mensagem", msgs, "msgSound", p0 + ps);
 		int fy = p0 + 2 * ps + 2;
-		if (fy + 41 < y1) {
-			text("Dicas", cx0, fy, t.sub());
-			text("P: abrir o celular", cx0, fy + 11, t.text());
-			text("O: mostrar / guardar", cx0, fy + 21, t.text());
-			text("N: foto rapida (celular na mao)", cx0, fy + 31, t.text());
+		if (fy + 20 < y1) button("Tela 3D, teclas e mais...", cx0, fy, cw, 18, t.surface2(), t.text(), () -> go(Page.DISPLAY));
+	}
+
+	// ====================================================================== LOOKS (capas, papeis de parede, icones...)
+	private static final String[] CAT_HELP = {
+		"A capa muda o modelo 3D na sua mao; outros jogadores a veem (com o plugin).",
+		"Papel de parede da tela inicial do celular e da tela 3D.",
+		"Formato dos icones dos aplicativos.",
+		"Moldura ao redor do seu avatar.",
+		"Adesivos: envie pelo botao de brilho no chat.",
+		"Cores de toda a interface do celular.",
+		"Efeito animado na tela 3D (desligue em Tela 3D, se preferir)."
+	};
+
+	private void looksPage() {
+		header("Looks", true);
+		Cat[] cats = Cat.values();
+		lookTab = Math.max(0, Math.min(cats.length - 1, lookTab));
+		final Cat cur = cats[lookTab];
+		List<PhoneLooks.Collection> colls = PhoneLooks.collections();
+		lookColl = Math.max(0, Math.min(colls.size(), lookColl));   // 0 = todas
+		final String collId = lookColl == 0 ? "" : colls.get(lookColl - 1).id();
+		LookState ls = Looks.state();
+
+		int sy = py + 40;
+		button("<", cx0, sy, 18, 16, t.surface2(), t.text(), () -> {
+			lookTab = (lookTab + cats.length - 1) % cats.length;
+			listScroll = 0;
+			saveSession();
+			rebuildWidgets();
+		});
+		button(">", cx1 - 18, sy, 18, 16, t.surface2(), t.text(), () -> {
+			lookTab = (lookTab + 1) % cats.length;
+			listScroll = 0;
+			saveSession();
+			rebuildWidgets();
+		});
+		rrect(cx0 + 20, sy, cw - 40, 16, t.surface());
+		textC(cur.label + "  " + (lookTab + 1) + "/" + cats.length, cx0 + cw / 2, sy + 4, t.text());
+		// filtro de colecao
+		int fy = sy + 19;
+		button("<", cx0, fy, 18, 14, t.surface2(), t.text(), () -> {
+			lookColl = (lookColl + colls.size()) % (colls.size() + 1);
+			listScroll = 0;
+			saveSession();
+			rebuildWidgets();
+		});
+		button(">", cx1 - 18, fy, 18, 14, t.surface2(), t.text(), () -> {
+			lookColl = (lookColl + 1) % (colls.size() + 1);
+			listScroll = 0;
+			saveSession();
+			rebuildWidgets();
+		});
+		rrect(cx0 + 20, fy, cw - 40, 14, t.surface());
+		textC(clip(lookColl == 0 ? "Todas as colecoes" : colls.get(lookColl - 1).name(), cw - 44), cx0 + cw / 2, fy + 3, t.text());
+
+		List<Look> items = collId.isEmpty() ? PhoneLooks.list(cur) : PhoneLooks.list(cur, collId);
+		boolean fan = false;
+		for (Look l : items) fan |= PhoneLooks.collection(l.collection()) != null && PhoneLooks.collection(l.collection()).fanMade();
+		int top = fy + 18, rowH = 28, bottom = y1 - 22;
+		int vis = visibleRows(items.size(), rowH, top, bottom);
+		scrollArrows(cx1 - 2);
+		final String wearing = ls.selectedId(cur);
+		for (int i = 0; i < vis && listScroll + i < items.size(); i++) {
+			final Look l = items.get(listScroll + i);
+			final boolean unlocked = ls.unlocked(l);
+			final boolean on = l.id().equals(wearing);
+			int ry = top + i * rowH;
+			rrect(cx0, ry, cw, rowH - 2, on ? Draw.withAlpha(t.accent(), 0x40) : t.surface());
+			op((g, mx, my) -> {
+				PixTextures.Tex tx = PixTextures.get("sw:" + l.id(), 24, 24, pxl -> LookArt.swatch(pxl, l));
+				if (tx != null) PixTextures.draw(g, tx, cx0 + 3, ry + 2, 24, 24);
+				if (!unlocked) g.fill(cx0 + 3, ry + 2, cx0 + 27, ry + 26, 0x99000000);
+			});
+			if (!unlocked) icon("pin", cx0 + 9, ry + 8, 10, false);
+			PhoneLooks.Collection co = PhoneLooks.collection(l.collection());
+			text(clip(l.name(), cw - 70), cx0 + 31, ry + 3, t.text());
+			String sub = unlocked ? (co == null ? "" : co.name()) : l.unlock().text() + " (" + ls.progress(l) + ")";
+			text(clip(sub, cw - 70), cx0 + 31, ry + 14, unlocked ? (co == null ? t.sub() : (co.color() | 0xFF000000)) : t.sub());
+			if (cur == Cat.STICKER) {
+				text(unlocked ? "ok" : "", cx1 - 16, ry + 9, GREEN);
+			} else if (!unlocked) {
+				button("Bloq.", cx1 - 36, ry + 6, 34, 15, t.surface2(), t.sub(), () -> Toasts.info(l.unlock().text() + " para liberar"));
+			} else if (on) {
+				button("Tirar", cx1 - 36, ry + 6, 34, 15, t.surface2(), t.text(), () -> {
+					Looks.select(cur, "");
+					rebuildWidgets();
+				});
+			} else {
+				button("Usar", cx1 - 36, ry + 6, 34, 15, t.accent(), WHITE, () -> {
+					if (Looks.select(cur, l.id())) rebuildWidgets();
+				});
+			}
 		}
+		if (items.isEmpty()) text("Nada nesta colecao", cx0, top + 6, t.sub());
+		if (fan) text(clip(PhoneLooks.FAN_LABEL + " (sem vinculo com criadores)", cw), cx0, y1 - 20, t.sub());
+		else text(clip(CAT_HELP[lookTab], cw), cx0, y1 - 20, t.sub());
+	}
+
+	/** Escolher um adesivo para enviar na conversa aberta. */
+	private void stickersPage() {
+		header("Adesivos", true);
+		LookState ls = Looks.state();
+		List<Look> all = new ArrayList<>();
+		for (Look l : PhoneLooks.list(Cat.STICKER)) if (ls.unlocked(l)) all.add(l);
+		int cols = 3, cell = (cw - 8) / cols, top = py + 44;
+		int rows = (all.size() + cols - 1) / cols;
+		int vis = visibleRows(rows, cell + 2, top, y1 - 10);
+		scrollArrows(cx1 - 2);
+		for (int r = 0; r < vis; r++) {
+			for (int c = 0; c < cols; c++) {
+				int idx = (listScroll + r) * cols + c;
+				if (idx >= all.size()) break;
+				final Look l = all.get(idx);
+				int x = cx0 + c * (cell + 4), y = top + r * (cell + 2);
+				rrect(x, y, cell, cell, t.surface());
+				op((g, mx, my) -> {
+					PixTextures.Tex tx = PixTextures.get("st:" + l.id(), 40, 40, pxl -> LookArt.sticker(pxl, l, 20, 20, 18));
+					int s = Math.min(cell - 4, 40);
+					if (tx != null) PixTextures.draw(g, tx, x + (cell - s) / 2, y + (cell - s) / 2, s, s);
+					if (over(mx, my, x, y, cell, cell)) g.fill(x, y, x + cell, y + 1, t.accent());
+				});
+				hit(x, y, cell, cell, () -> sendSticker(l));
+			}
+		}
+		if (all.isEmpty()) text("Nenhum adesivo liberado", cx0, top + 6, t.sub());
+		text(clip("Mais adesivos em Looks", cw), cx0, y1 - 8, t.sub());
+	}
+
+	private void sendSticker(Look l) {
+		if (convId.isEmpty()) {
+			go(Page.MESSAGES);
+			return;
+		}
+		JsonObject o = new JsonObject();
+		o.addProperty("c", convId);
+		o.addProperty("t", PhoneLooks.stickerToken(l.id()));
+		send("msg", o);
+		Looks.record(LookState.Stat.MESSAGES);
+		scroll = 0;
+		go(Page.CHAT);
+	}
+
+	// ====================================================================== TELA 3D / TECLAS
+	private void displayPage() {
+		header("Tela 3D", true);
+		int y = y0 - 2, st = 18;
+		clientToggle("Celular 3D na mao", ClientConfig.hand3d, y, () -> ClientConfig.hand3d = !ClientConfig.hand3d);
+		clientToggle("Efeitos na tela 3D", ClientConfig.screenFx, y + st, () -> ClientConfig.screenFx = !ClientConfig.screenFx);
+		clientToggle("Botao fechar rapido", ClientConfig.quickClose, y + 2 * st, () -> ClientConfig.quickClose = !ClientConfig.quickClose);
+		stepper("Tamanho", ClientConfig.phoneScale + "%", y + 3 * st + 2,
+			() -> ClientConfig.phoneScale = Math.max(70, ClientConfig.phoneScale - 10), () -> ClientConfig.phoneScale = Math.min(130, ClientConfig.phoneScale + 10));
+		stepper("Posicao: lado", String.valueOf(ClientConfig.phoneOffX), y + 4 * st + 4,
+			() -> ClientConfig.phoneOffX = Math.max(-10, ClientConfig.phoneOffX - 1), () -> ClientConfig.phoneOffX = Math.min(10, ClientConfig.phoneOffX + 1));
+		stepper("Posicao: altura", String.valueOf(ClientConfig.phoneOffY), y + 5 * st + 6,
+			() -> ClientConfig.phoneOffY = Math.max(-10, ClientConfig.phoneOffY - 1), () -> ClientConfig.phoneOffY = Math.min(10, ClientConfig.phoneOffY + 1));
+		LookState ls = Looks.state();
+		boolean ua = ls.unlockAll();
+		int by = y + 6 * st + 8;
+		clientToggle("Liberar todos os looks (teste)", ua, by, () -> {
+			ls.setUnlockAll(!ls.unlockAll());
+			Looks.version++;
+		});
+		if (by + 58 < y1) {
+			text("Teclas (mude em Controles):", cx0, by + 24, t.sub());
+			text("P abrir  O guardar  N foto", cx0, by + 35, t.text());
+			text("Controles > CelularCraft", cx0, by + 45, t.sub());
+		}
+	}
+
+	private void clientToggle(String label, boolean on, int y, Runnable flip) {
+		rrect(cx0, y, cw, 16, t.surface());
+		text(clip(label, cw - 36), cx0 + 6, y + 4, t.text());
+		op((g, mx, my) -> {
+			Draw.rrect(g, cx1 - 28, y + 2, 22, 12, on ? t.accent() : t.surface2());
+			Draw.circle(g, on ? cx1 - 12 : cx1 - 22, y + 8, 4, WHITE);
+		});
+		hit(cx0, y, cw, 16, () -> {
+			flip.run();
+			ClientConfig.save();
+			rebuildWidgets();
+		});
+	}
+
+	private void stepper(String label, String value, int y, Runnable dec, Runnable inc) {
+		rrect(cx0, y, cw, 16, t.surface());
+		text(clip(label, cw - 70), cx0 + 6, y + 4, t.text());
+		button("-", cx1 - 56, y + 1, 14, 14, t.surface2(), t.text(), () -> {
+			dec.run();
+			ClientConfig.save();
+			rebuildWidgets();
+		});
+		textC(value, cx1 - 30, y + 4, t.text());
+		button("+", cx1 - 16, y + 1, 14, 14, t.surface2(), t.text(), () -> {
+			inc.run();
+			ClientConfig.save();
+			rebuildWidgets();
+		});
+	}
+
+	/** Moldura (look) ao redor do proprio avatar, em um quadro fixo da interface. */
+	private void frameOverlay(int cx, int cy, int r) {
+		op((g, mx, my) -> drawFrame(g, cx, cy, r));
+	}
+
+	private static void drawFrame(GuiGraphics g, int cx, int cy, int r) {
+		final Look fl = Looks.selected(Cat.FRAME);
+		if (fl == null) return;
+		int s = (r + 6) * 2 + 2;
+		PixTextures.Tex tx = PixTextures.get("fr:" + fl.id() + ":" + r, s, s, pxl -> LookArt.frame(pxl, fl, s / 2, s / 2, r));
+		if (tx != null) PixTextures.draw(g, tx, cx - s / 2, cy - s / 2, s, s);
 	}
 
 	private void toggle(String label, String key, int y) {
@@ -1279,6 +1620,11 @@ public class PhoneScreen extends Screen {
 		return name.substring(6, 8) + "/" + name.substring(4, 6) + "/" + name.substring(0, 4) + " " + name.substring(9, 11) + ":" + name.substring(11, 13);
 	}
 
+	/** "dd/mm" da foto (a partir do nome AAAAMMDD_HHMMSS_mmm.png); vazio se o nome nao tem data. */
+	private static String fmtThumbDate(String name) {
+		return name.length() < 8 ? "" : name.substring(6, 8) + "/" + name.substring(4, 6);
+	}
+
 	private static String fmtMb(long bytes) {
 		return String.format(Locale.ROOT, "%.1f MB", bytes / 1048576.0);
 	}
@@ -1414,6 +1760,11 @@ public class PhoneScreen extends Screen {
 					PhotoTextures.Tex tex = PhotoTextures.get("l:" + nm, () -> readQuiet(st, nm));
 					if (tex != null) PhotoTextures.cover(g, tex, x, y, tw, th);
 					else Draw.rrect(g, x, y, tw, th, t.surface2());
+					String stamp = fmtThumbDate(nm);
+					if (!stamp.isEmpty()) {
+						g.fill(x, y + th - 10, x + tw, y + th, 0x99000000);
+						g.drawString(font, stamp, x + 3, y + th - 9, 0xFFE8EAED, false);
+					}
 					if (fav) {
 						Draw.circle(g, x + tw - 7, y + 7, 5, 0x99000000);
 						Draw.icon(g, "star", x + tw - 11, y + 3, 8, false);
@@ -1532,6 +1883,7 @@ public class PhoneScreen extends Screen {
 		int idx = 0;
 		for (int i = 0; i < list.size(); i++) if (list.get(i).name().equals(name)) idx = i;
 		Gallery.store().delete(name);
+		ScreenSnapshots.invalidatePhotoCount();
 		PhotoTextures.drop("l:" + name);
 		confirmDel = false;
 		List<PhotoStore.Entry> after = galleryList();
@@ -1572,6 +1924,7 @@ public class PhoneScreen extends Screen {
 		bold("Perfil", cx0 + 22, py + 23, WHITE);
 		int ay = bTop + bH;
 		op((g, mx, my) -> Draw.avatar(g, font, myId, myName, cx0 + 20, ay, 15, t.bg()));
+		frameOverlay(cx0 + 20, ay, 15);
 		bold(clip(myName, cw - 44), cx0 + 40, ay + 3, t.text());
 		text(ClientState.isLocal() ? "Modo local" : sup ? "Online" : "Conectando...", cx0 + 40, ay + 13, t.sub());
 

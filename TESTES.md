@@ -1,11 +1,11 @@
-# Testes - CelularCraft 3.2.0
+# Testes - CelularCraft 3.3.0
 
 Tres categorias, que NAO se misturam:
 
 | Categoria | O que e | Situacao nesta versao |
 |---|---|---|
 | **Build real (Gradle)** | `./gradlew build` do mod e de `paper-plugin/` | **NAO executado** (sem acesso aos repositorios). So o seu GitHub Actions confirma. |
-| **Testes com stubs** | `tools/harness/run.sh`: codigo real de `common/`, `FabricHost`, `ServerProtocol` e de parte do cliente contra substitutos minimos; `tools/harness/paper-check.sh` | **394 verificacoes, 0 falhas** (tabela abaixo) + **16 do guarda de separacao** (`separation-test.sh`). Prova a LOGICA, nao o jogo, nem o Fabric/Paper reais. |
+| **Testes com stubs** | `tools/harness/run.sh`: codigo real de `common/`, `FabricHost`, `ServerProtocol` e de parte do cliente contra substitutos minimos; `tools/harness/paper-check.sh` | **480 verificacoes, 0 falhas** (tabela abaixo) + **16 do guarda de separacao** (`separation-test.sh`). Prova a LOGICA, nao o jogo, nem o Fabric/Paper reais. |
 | **Testes reais no Minecraft/Paper/SVC** | Cliente + servidor + Simple Voice Chat de verdade | **Nenhum foi executado.** Tudo marcado NAO TESTADO precisa ser conferido por voce. |
 
 **Compilacao:** nem o mod nem o plugin foram compilados aqui; **por isso nao ha .jar**. Alem dos stubs foram feitas: checagem de sintaxe de todos os fontes (`javac` so com parse),
@@ -23,7 +23,8 @@ Nada disso verifica as assinaturas REAIS do Minecraft, Fabric ou Paper: se um st
 | 3.2 colecoes de criadores e pacotes (`CreatorHarness`) | 38 |
 | 3.2 protocolo (`ProtoHarness`: handshake, versoes, fragmentacao, limites, reconexao, **F_VOICE so com a voz operante**) | 49 |
 | 3.2 rev3: **entrypoint Fabric** (`CelularCraft.java` REAL sobre stubs do Fabric: payload C2S/S2C, receptor, SERVER_STARTED/STOPPING, tique, JOIN/DISCONNECT, handshake, jogador sem mod, voz) | 13 |
-| **Total** | **394 ok, 0 falhas** (67+47+90+56+34+38+49+13) |
+| **3.3.0** (`LookHarness`): catalogo de looks (50, 4 colecoes, rotulos fan-made, texturas 256x256), protocolo/servidor da capa no HELD, `LookState` (desbloqueio, persistencia, corrupcao), `PhoneSession`, migracao de fotos por jogador, fonte/`Pix`/`ScreenFace` (todas as paginas, efeitos), `ScreenAnim`, `PhoneMesh` (4 modelos, UV, tamanho), `OffHandPose` (5 direcoes, mao-celular < 12 cm, tela voltada aos olhos, agachar) | 86 |
+| **Total** | **480 ok, 0 falhas** (67+47+90+56+34+38+49+13+86) |
 
 Observacao: o bloco de cosmeticos inclui 3 verificacoes que dependem do `openssl` (sem ele, SKIP e o total cai para 391). A numeracao antiga (282 x 192) era uma contagem parcial: 192 = 63+41+88 (sem os blocos da 3.1) e 282 = 192+56+34; a partir daqui vale a tabela acima, gerada pelo proprio harness.
 
@@ -179,3 +180,13 @@ Contagem: servidor 3.1 = 56 verificacoes (`PhotoHarness`), cliente 3.1 = 34 (`Cl
 | Audio real ouvido pelos dois jogadores | NAO TESTADO |
 | Captura e exibicao do video no jogo | NAO TESTADO |
 | Chamada na tela (Chamando/Atender/Recusar aparecem sozinhos) | NAO TESTADO (codigo alterado; so o jogo real prova) |
+
+
+## 3.3.0 - o que foi executado de fato nesta entrega
+- `bash tools/harness/run.sh` -> `RESULTADO: 480 ok, 0 falhas` (stubs; logica pura e geometria; NAO o jogo).
+- `bash tools/harness/flow-check.sh` -> OK (erros de lambda/fluxo; nao verifica simbolos do Minecraft).
+- `bash tools/check-separation.sh`, `bash tools/harness/separation-test.sh` (16 ok), `bash tools/harness/paper-check.sh` (contra stubs do Bukkit).
+- Varredura javac de TODOS os fontes do cliente/mod: so restam "simbolo nao encontrado" de classes do Minecraft/Fabric/SLF4J (esperado sem as dependencias); nenhum simbolo proprio do projeto faltando.
+- Renderizacao de teste da tela 3D e dos atlas de capas em PNG, inspecionada visualmente.
+- **NAO executado:** `./gradlew build` (mod e plugin), qualquer execucao no Minecraft, Paper real, Simple Voice Chat real. Classes dependentes do Minecraft novas na 3.3.0
+  (`HeldPhoneRenderer`, `HumanoidModelMixin`, `ArmPoseHook`, `ScreenTexture`, `PixTextures`, `ScreenSnapshots`, `Looks`, `LiveSession`, alteracoes em `PhoneScreen`) so tem checagem de fluxo.

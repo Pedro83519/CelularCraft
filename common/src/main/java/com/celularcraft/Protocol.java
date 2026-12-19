@@ -41,7 +41,7 @@ public final class Protocol {
 	public static final int FRAME_S2C = 0x14;
 	public static final int PHOTO_CHUNK_C2S = 0x15; // u16 indice + bytes
 	public static final int PHOTO_S2C = 0x16;      // UTF id + PNG
-	public static final int HELD_S2C = 0x17;       // UTF id + u8 (1 = sacou, 0 = guardou)
+	public static final int HELD_S2C = 0x17;       // UTF id + u8 (1 = sacou, 0 = guardou) [+ UTF capa, 3.3.0]
 	public static final int FRAG = 0x1F;           // u16 idMsg, u16 indice, u16 total + bytes (S2C)
 
 	// ---- recursos (bits de HELLO/WELCOME)
@@ -135,9 +135,15 @@ public final class Protocol {
 	}
 
 	public static byte[] held(String id, boolean on) {
+		return held(id, on, "");
+	}
+
+	/** 3.3.0: `look` (id da capa) vai no FIM do corpo; clientes/servidores 3.2 ignoram os bytes a mais. */
+	public static byte[] held(String id, boolean on, String look) {
 		return build(type(HELD_S2C), o -> {
 			o.writeUTF(id);
 			o.writeBoolean(on);
+			o.writeUTF(look == null ? "" : look);
 		});
 	}
 
@@ -252,7 +258,16 @@ public final class Protocol {
 	public static Object[] parseHeld(byte[] f) throws IOException {
 		DataInputStream in = body(f, HELD_S2C);
 		String id = readUtf(in, 80);
-		return new Object[] {id, in.readBoolean()};
+		boolean on = in.readBoolean();
+		String look = "";
+		if (in.available() > 0) {
+			try {
+				look = readUtf(in, 40);
+			} catch (IOException e) {
+				look = "";   // campo opcional (3.3.0) malformado: ignora so a capa
+			}
+		}
+		return new Object[] {id, on, look};
 	}
 
 	public static int type(byte[] f) {

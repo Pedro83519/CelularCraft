@@ -27,6 +27,8 @@ public class CelularCraftClient implements ClientModInitializer {
 	private static KeyMapping photoKey;
 	/** Ultimo estado "celular na mao" enviado ao servidor (so em servidores com o mod). */
 	private static boolean holdSent = false;
+	/** Capa anunciada junto com o estado "na mao" (3.3.0). */
+	private static String holdLookSent = "";
 
 	private static final Holder<SoundEvent>[] RING = sounds(
 		SoundEvents.NOTE_BLOCK_BELL, SoundEvents.NOTE_BLOCK_CHIME, SoundEvents.NOTE_BLOCK_PLING);
@@ -80,7 +82,10 @@ public class CelularCraftClient implements ClientModInitializer {
 		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
 			ServerSupport.onJoin();
 			holdSent = false;
+			holdLookSent = "";
 			HeldPhones.reset();
+			LiveSession.onJoin();
+			Looks.touchDay();
 		});
 
 		// Um unico canal (celularcraft:main). Quadros fora do handshake (WELCOME) so sao aceitos se o servidor
@@ -93,6 +98,8 @@ public class CelularCraftClient implements ClientModInitializer {
 
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			ServerSupport.onDisconnect();
+			LiveSession.onDisconnect();
+			HeldPhoneRenderer.reset();
 			ClientState.reset();
 			LocalPhone.reset();
 			PhoneHud.reset();
@@ -174,11 +181,16 @@ public class CelularCraftClient implements ClientModInitializer {
 	private static void syncHold(Minecraft mc) {
 		if (mc.player == null) return;
 		boolean want = PhoneHud.out;
-		if (want == holdSent) return;
+		String look = want ? Looks.caseIdForNetwork() : "";
+		if (want == holdSent && look.equals(holdLookSent)) return;
 		if (ServerSupport.status() != ServerSupport.Status.SUPPORTED || !ServerSupport.hasFeature(Protocol.F_HELD)) return;
 		com.google.gson.JsonObject o = new com.google.gson.JsonObject();
 		o.addProperty("a", "hold");
 		o.addProperty("v", want);
-		if (ClientNet.sendJson(o.toString())) holdSent = want;
+		if (!look.isEmpty()) o.addProperty("look", look);
+		if (ClientNet.sendJson(o.toString())) {
+			holdSent = want;
+			holdLookSent = look;
+		}
 	}
 }

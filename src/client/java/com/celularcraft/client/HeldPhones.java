@@ -18,13 +18,31 @@ public final class HeldPhones {
 	private static float self = 0f;
 	private static final float SPEED = 4.5f;   // ~0,22 s
 
+	private static final Map<String, String> LOOKS = new HashMap<>();
+
 	public static void set(String id, boolean on) {
+		set(id, on, "");
+	}
+
+	/** `look` = id da capa anunciada pelo outro jogador (vazia = padrao); so ids do catalogo sao aceitos. */
+	public static void set(String id, boolean on, String look) {
 		if (id == null || id.isEmpty()) return;
 		if (on) {
-			if (HOLDERS.size() < MAX_HOLDERS) HOLDERS.add(id);
+			if (HOLDERS.size() < MAX_HOLDERS || HOLDERS.contains(id)) {
+				HOLDERS.add(id);
+				if (look != null && com.celularcraft.looks.PhoneLooks.validCase(look)) LOOKS.put(id, look);
+				else LOOKS.remove(id);
+			}
 		} else {
 			HOLDERS.remove(id);
+			LOOKS.remove(id);
 		}
+	}
+
+	/** Capa de quem esta com o celular (a propria, ou a anunciada pelo outro jogador). */
+	public static com.celularcraft.looks.PhoneLooks.Look lookOf(String id, boolean self) {
+		if (self) return Looks.currentCase();
+		return com.celularcraft.looks.PhoneLooks.caseOrDefault(LOOKS.get(id));
 	}
 
 	public static boolean holds(String id) {
@@ -60,7 +78,26 @@ public final class HeldPhones {
 		return 1f - inv * inv * inv;
 	}
 
+	/**
+	 * Quanto o braco esquerdo deve estar na pose de uso (0..1, suavizado) para este jogador. 0 quando o celular nao esta na
+	 * mao, quando o 3D esta desligado ou quando o jogador nao pode "usar" o celular na off hand (item na off hand, usando item,
+	 * nadando, planando, dormindo, montado). Nesses casos o celular aparece flutuando a frente do corpo (modo antigo).
+	 */
+	public static float armBlend(net.minecraft.client.player.AbstractClientPlayer p) {
+		if (!offHandEligible(p)) return 0f;
+		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+		float prog = p == mc.player ? self : progress(p.getUUID().toString());
+		return ease(prog);
+	}
+
+	public static boolean offHandEligible(net.minecraft.client.player.AbstractClientPlayer p) {
+		if (!PhoneHud.hand3dActive()) return false;
+		return !(p.isSpectator() || p.isInvisible() || p.isSleeping() || p.isFallFlying() || p.isSwimming() || p.isPassenger()
+			|| p.isUsingItem() || !p.getOffhandItem().isEmpty());
+	}
+
 	public static void reset() {
+		LOOKS.clear();
 		HOLDERS.clear();
 		PROG.clear();
 		self = 0f;

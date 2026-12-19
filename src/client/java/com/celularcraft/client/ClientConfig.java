@@ -14,6 +14,14 @@ public final class ClientConfig {
 
 	/** Desenha o celular 3D na mao (1a e 3a pessoa). Desligado, volta ao celular no canto da tela. */
 	public static boolean hand3d = true;
+	/** Tamanho visual do celular 3D em porcentagem (70..130). */
+	public static int phoneScale = 100;
+	/** Deslocamento do celular na primeira pessoa, em centimetros de bloco (-10..10): x = direita, y = cima. */
+	public static int phoneOffX = 0, phoneOffY = 0;
+	/** Efeitos animados na tela do celular 3D (desligue para economizar). */
+	public static boolean screenFx = true;
+	/** Mostrar o botao de fechar rapido no canto do celular. */
+	public static boolean quickClose = true;
 	/** Atraso do temporizador da camera em segundos (0 = foto imediata). */
 	public static int cameraTimer = 0;
 
@@ -32,6 +40,11 @@ public final class ClientConfig {
 			JsonObject o = new Gson().fromJson(Files.readString(f), JsonObject.class);
 			if (o == null) return;
 			if (o.has("hand3d")) hand3d = o.get("hand3d").getAsBoolean();
+			if (o.has("phoneScale")) phoneScale = Math.max(70, Math.min(130, o.get("phoneScale").getAsInt()));
+			if (o.has("phoneOffX")) phoneOffX = Math.max(-10, Math.min(10, o.get("phoneOffX").getAsInt()));
+			if (o.has("phoneOffY")) phoneOffY = Math.max(-10, Math.min(10, o.get("phoneOffY").getAsInt()));
+			if (o.has("screenFx")) screenFx = o.get("screenFx").getAsBoolean();
+			if (o.has("quickClose")) quickClose = o.get("quickClose").getAsBoolean();
 			if (o.has("cameraTimer")) cameraTimer = Math.max(0, Math.min(10, o.get("cameraTimer").getAsInt()));
 		} catch (Exception e) {
 			CelularCraft.LOGGER.warn("Nao foi possivel ler client.json; usando padroes", e);
@@ -45,6 +58,11 @@ public final class ClientConfig {
 			JsonObject o = new JsonObject();
 			o.addProperty("hand3d", hand3d);
 			o.addProperty("cameraTimer", cameraTimer);
+			o.addProperty("phoneScale", phoneScale);
+			o.addProperty("phoneOffX", phoneOffX);
+			o.addProperty("phoneOffY", phoneOffY);
+			o.addProperty("screenFx", screenFx);
+			o.addProperty("quickClose", quickClose);
 			Files.writeString(f, new Gson().toJson(o));
 		} catch (Exception e) {
 			CelularCraft.LOGGER.warn("Nao foi possivel salvar client.json", e);

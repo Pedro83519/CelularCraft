@@ -41,3 +41,4 @@ replay_*.log
 
 # zips de entrega nunca entram no repositorio (um celularcraft.zip na raiz atrapalha e engana)
 *.zip
+javac.*.args

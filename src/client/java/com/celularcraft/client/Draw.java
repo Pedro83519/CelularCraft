@@ -61,6 +61,27 @@ public final class Draw {
 		}
 	}
 
+	/** Fundo do icone de aplicativo conforme o look de icones: round (padrao), circle, diamond ou glass. */
+	public static void iconShape(GuiGraphics g, String shape, int x, int y, int s, int color) {
+		switch (shape == null ? "round" : shape) {
+			case "circle" -> circle(g, x + s / 2, y + s / 2, s / 2, color);
+			case "diamond" -> {
+				rrect(g, x + s / 6, y + s / 6, s * 2 / 3 + 1, s * 2 / 3 + 1, color);
+				int h = s / 2;
+				for (int i = 0; i <= h; i++) {
+					int half = h - i;
+					g.fill(x + s / 2 - half, y + i, x + s / 2 + half + 1, y + i + 1, color);
+					g.fill(x + s / 2 - half, y + s - 1 - i, x + s / 2 + half + 1, y + s - i, color);
+				}
+			}
+			case "glass" -> {
+				rrect(g, x, y, s, s, withAlpha(color, Math.min(0xC8, color >>> 24)));
+				g.fill(x + 3, y + 1, x + s - 3, y + 2, 0x66FFFFFF);
+			}
+			default -> rrect(g, x, y, s, s, color);
+		}
+	}
+
 	public static int lighten(int c) {
 		int a = c >>> 24;
 		int r = Math.min(255, ((c >> 16) & 255) + 24);

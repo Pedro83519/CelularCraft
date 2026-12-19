@@ -37,4 +37,17 @@ public record Theme(String name, boolean light, int bg, int surface, int surface
 	public static int[] wallpaper(int i) {
 		return WALLPAPERS[Math.max(0, Math.min(WALLPAPERS.length - 1, i))];
 	}
+
+	/** Tema vindo de um look (colecoes): fundo escuro derivado de c1, destaque c2 (c3 quando c2 for muito escuro). */
+	public static Theme fromLook(com.celularcraft.looks.PhoneLooks.Look l) {
+		int c1 = l.c1() | 0xFF000000, c2 = l.c2() | 0xFF000000;
+		int text = 0xFFF2F3F5;
+		int lum = (((c2 >> 16) & 255) * 3 + ((c2 >> 8) & 255) * 6 + (c2 & 255)) / 10;
+		int accent = lum < 70 ? (l.c3() | 0xFF000000) : c2;
+		return new Theme(l.name(), false, mix(c1, 0xFF000000, .55f), mix(c1, c2, .12f), mix(c1, c2, .28f), text, mix(text, c2, .45f), accent);
+	}
+
+	private static int mix(int a, int b, float t) {
+		return Pix.lerp(a, b, t) | 0xFF000000;
+	}
 }

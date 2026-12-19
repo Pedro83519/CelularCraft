@@ -21,6 +21,11 @@ public final class ClientProtocol {
 		void photo(String id, byte[] png);
 
 		void held(String id, boolean on);
+
+		/** 3.3.0: com a capa do celular (vazia = padrao). Por padrao delega ao metodo antigo. */
+		default void held(String id, boolean on, String look) {
+			held(id, on);
+		}
 	}
 
 	private final Protocol.Reassembler reassembler = new Protocol.Reassembler();
@@ -78,7 +83,7 @@ public final class ClientProtocol {
 			case Protocol.HELD_S2C -> {
 				Object[] o = Protocol.parseHeld(f);
 				String id = (String) o[0];
-				if (id.length() <= 40) l.held(id, (Boolean) o[1]);
+				if (id.length() <= 40) l.held(id, (Boolean) o[1], (String) o[2]);
 				else dropped++;
 			}
 			default -> dropped++;   // tipo desconhecido (protocolo mais novo): ignora, nunca falha

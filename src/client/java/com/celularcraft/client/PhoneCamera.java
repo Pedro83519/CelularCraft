@@ -173,6 +173,8 @@ public final class PhoneCamera {
 			return;
 		}
 		restore(mc);
+		ScreenSnapshots.invalidatePhotoCount();
+		Looks.record(LookState.Stat.PHOTOS);
 		mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_HAT, 2.0f));
 		flashAt = System.currentTimeMillis();
 		Toasts.push("Foto salva", "Veja na Galeria");

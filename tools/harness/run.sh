@@ -19,7 +19,7 @@ M="$Z/main/java/com/celularcraft"
 {
   find "$HERE/stubs" "$HERE/test" "$ROOT/common/src/main/java" -name '*.java'
   for f in FabricHost CelularPayload CelularCraft; do echo "$M/$f.java"; done
-  for f in ClientState LocalPhone ServerSupport ClientNet Theme PhotoStore PhoneGeometry ClientConfig; do echo "$Z/client/java/com/celularcraft/client/$f.java"; done
+  for f in ClientState LocalPhone ServerSupport ClientNet Theme PhotoStore PhoneGeometry ClientConfig Pix PixFont PixFontData LookArt LookState PhoneSession ScreenFace ScreenAnim PhoneMesh OffHandPose; do echo "$Z/client/java/com/celularcraft/client/$f.java"; done
 } > "$OUT/sources.txt"
 mkdir -p "$OUT/classes"
 rc=0
@@ -30,4 +30,4 @@ if [ "$rc" -ne 0 ]; then
   exit "$rc"
 fi
 sed "/^Note:/d;/^Picked up/d" "$LOG"   # so avisos/notas; erros ja teriam abortado acima
-java -Drepo="$ROOT" -cp "$OUT/classes:$GSON:$ROOT/common/src/main/resources:$Z/main/resources" com.celularcraft.client.Harness
+java -Drepo="$ROOT" ${CC_DUMPDIR:+-Ddumpdir="$CC_DUMPDIR"} -cp "$OUT/classes:$GSON:$ROOT/common/src/main/resources:$Z/main/resources" com.celularcraft.client.Harness

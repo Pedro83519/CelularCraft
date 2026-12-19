@@ -63,6 +63,10 @@ jobs:
             unzip -l "$j" | grep -q 'com/celularcraft/CelularCraft.class' || { echo "::error::$j sem a classe principal"; exit 1; }
             unzip -l "$j" | grep -q 'com/celularcraft/PhoneManager.class' || { echo "::error::$j sem o nucleo common (PhoneManager)"; exit 1; }
             unzip -l "$j" | grep -q 'data/celularcraft/cosmetics/catalog.json' || { echo "::error::$j sem catalog.json"; exit 1; }
+            unzip -l "$j" | grep -q 'data/celularcraft/looks/looks.json' || { echo "::error::$j sem looks.json (catalogo de looks 3.3)"; exit 1; }
+            unzip -l "$j" | grep -q 'assets/celularcraft/textures/entity/phone/classico_preto.png' || { echo "::error::$j sem a textura do modelo 3D v2"; exit 1; }
+            unzip -l "$j" | grep -q 'celularcraft.client.mixins.json' || { echo "::error::$j sem celularcraft.client.mixins.json"; exit 1; }
+            unzip -l "$j" | grep -q 'com/celularcraft/client/PhoneScreen.class' || { echo "::error::$j sem as classes do cliente"; exit 1; }
             dups="$(unzip -Z1 "$j" | sort | uniq -d)"
             [ -z "$dups" ] || { echo "::error::entradas duplicadas em $j:"; echo "$dups"; exit 1; }
             echo "OK: $j"
@@ -106,6 +110,7 @@ jobs:
             unzip -l "$j" | grep -q 'com/celularcraft/paper/CelularCraftPlugin.class' || { echo "::error::$j sem a classe principal"; exit 1; }
             unzip -l "$j" | grep -q 'com/celularcraft/PhoneManager.class' || { echo "::error::$j sem o nucleo common (PhoneManager)"; exit 1; }
             unzip -l "$j" | grep -q 'data/celularcraft/cosmetics/catalog.json' || { echo "::error::$j sem catalog.json"; exit 1; }
+            unzip -l "$j" | grep -q 'data/celularcraft/looks/looks.json' || { echo "::error::$j sem looks.json (validacao de capas)"; exit 1; }
             ! unzip -l "$j" | grep -q 'net/fabricmc\|net/minecraft/' || { echo "::error::$j contem classes de Fabric/Minecraft"; exit 1; }
             dups="$(unzip -Z1 "$j" | sort | uniq -d)"
             [ -z "$dups" ] || { echo "::error::entradas duplicadas em $j:"; echo "$dups"; exit 1; }

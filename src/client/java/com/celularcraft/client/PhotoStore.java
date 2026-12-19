@@ -56,6 +56,48 @@ public final class PhotoStore {
 		return s.isEmpty() ? "local" : s;
 	}
 
+	/** Nome de pasta seguro a partir do UUID do jogador (so letras minusculas, digitos e hifen). */
+	public static String playerKey(String uuid) {
+		String k = uuid == null ? "" : uuid.trim().toLowerCase(Locale.ROOT);
+		StringBuilder sb = new StringBuilder();
+		for (int i = 0; i < k.length() && sb.length() < 40; i++) {
+			char c = k.charAt(i);
+			sb.append((c >= 'a' && c <= 'f') || (c >= '0' && c <= '9') || c == '-' ? c : '_');
+		}
+		return sb.length() == 0 ? "sem_jogador" : sb.toString();
+	}
+
+	/**
+	 * Move as fotos (e os favoritos) que estao direto em serverDir (formato 3.1/3.2) para playerDir, sem apagar nada e sem
+	 * sobrescrever. Idempotente. Devolve quantas fotos foram movidas.
+	 */
+	public static int migrateLegacy(Path serverDir, Path playerDir) {
+		int moved = 0;
+		try {
+			if (!Files.isDirectory(serverDir)) return 0;
+			List<Path> legacy = new ArrayList<>();
+			try (DirectoryStream<Path> ds = Files.newDirectoryStream(serverDir, "*.png")) {
+				for (Path p : ds) if (validName(p.getFileName().toString()) && Files.isRegularFile(p)) legacy.add(p);
+			}
+			Path legacyFav = serverDir.resolve("favoritos.txt");
+			if (legacy.isEmpty() && !Files.isRegularFile(legacyFav)) return 0;
+			Files.createDirectories(playerDir);
+			for (Path p : legacy) {
+				Path to = playerDir.resolve(p.getFileName());
+				if (Files.exists(to)) continue;
+				Files.move(p, to);
+				moved++;
+			}
+			if (Files.isRegularFile(legacyFav)) {
+				Path toFav = playerDir.resolve("favoritos.txt");
+				if (!Files.exists(toFav)) Files.move(legacyFav, toFav);
+			}
+		} catch (IOException e) {
+			// falha ao mover: as fotos continuam onde estavam (nada se perde)
+		}
+		return moved;
+	}
+
 	public static boolean validName(String n) {
 		return n != null && NAME.matcher(n).matches();
 	}
