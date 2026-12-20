@@ -163,7 +163,7 @@ public final class HeldPhoneRenderer {
 		if (hand != null) {
 			Identifier skin = pl.getSkin().body().texturePath();
 			double[] up0 = {u[0] + r[0] * 0.2, u[1] + r[1] * 0.2, u[2] + r[2] * 0.2};
-			List<double[][]> arm = PhoneMesh.arm(shoulder, hand, 0.055, slim, up0);
+			List<double[][]> arm = PhoneMesh.arm(shoulder, hand, OffHandPose.ARM_HALF, slim, up0);
 			VertexConsumer vc = consumers.getBuffer(RenderTypes.entityCutoutNoCull(skin));
 			for (double[][] q : arm) emitWorld(vc, pose, q, 64.0);
 		}

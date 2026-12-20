@@ -58,3 +58,10 @@ Extraia por cima de um repositorio 3.2.0-rev4 limpo; nenhum arquivo foi removido
 ## 5. Como confirmar
 1. Rode o Actions (mod e plugin). Envie o log se algo falhar.
 2. No jogo: P, O (celular na mao esquerda), olhe em 3a pessoa (F5); abra Config. > Tela 3D para ajustar tamanho/posicao; tire fotos; abra Looks e use "Liberar todos" para ver as colecoes.
+
+## 6. Revisao rev2 (apos o primeiro teste no jogo)
+- **Braco atravessando o celular (1a pessoa):** a ponta do braco ficava dentro do corpo do aparelho. Agora a ponta fica atras do plano de tras do celular (`OffHandPose.first`, `ARM_HALF`). Novo teste com 172.800 amostras (4 modelos, varias poses/direcoes/subida): nenhum ponto do braco dentro do celular; o teste foi confirmado FALHANDO com a geometria antiga. **Continua sem ser visto no jogo.**
+- **Videochamada "selfie":** novo modo (`ClientConfig.selfieCam`, padrao ligado) que usa `Options.setCameraType(CameraType.THIRD_PERSON_FRONT)` (API conferida em mappings.dev 1.21.11) enquanto a camera da chamada esta ligada e restaura a visao anterior ao desligar/encerrar/sair. Botao Selfie/Mundo na chamada. **Nao testado no jogo**; nao e webcam real.
+- **Cosmeticos (particulas) no modo local:** a pagina Cosmeticos agora abre tambem em servidor SEM o CelularCraft; equipar/tirar e a opcao Efeitos ficam salvos em `config/celularcraft-local.json` e o proprio cliente desenha as particulas (`LocalFx`, mesma geometria do servidor via `FxEngine.emitPlayer`). **So voce ve**; para os outros verem e preciso o plugin/mod no servidor. Antes a pagina so mostrava "precisam do CelularCraft no servidor" e as colecoes nunca apareciam.
+- **Colecoes dos criadores:** a pagina Cosmeticos ganhou filtro por colecao (Judelow, Wemmbu, Sharpness + as originais). Cada criador tem 6 itens fan-made (Rastro, Aura, Halo, Asas, Orbita, Especial) - todos `Fan-made / Nao oficial`.
+- Teste novo: os 48 cosmeticos (18 de criadores) geram exatamente o custo da posicao, perto do jogador, respeitam o teto e recusam id invalido. **O desenho real das particulas (`ClientLevel.addParticle`) nao foi visto no jogo.** Se "Particulas" do Minecraft estiver em "Minimas", os efeitos somem.

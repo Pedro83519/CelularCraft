@@ -27,7 +27,12 @@ public final class FxEngine {
 
 	/** Gerador do item; com "particle2" alterna as duas particulas ponto a ponto (efeito de duas cores/texturas). */
 	static Shapes.Sink sinkFor(Host host, Host.Player p, Catalog.Item it) {
-		Shapes.Sink a = host.emitter(p, it);
+		return sinkFor(item -> host.emitter(p, item), it);
+	}
+
+	/** Igual a {@link #sinkFor(Host, Host.Player, Catalog.Item)}, para qualquer fabrica de emissores (o cliente usa a dele no modo local). */
+	public static Shapes.Sink sinkFor(Function<Catalog.Item, Shapes.Sink> factory, Catalog.Item it) {
+		Shapes.Sink a = factory.apply(it);
 		if (a == null || it.particle2.isEmpty()) return a;
 		Catalog.Item second = new Catalog.Item();
 		second.id = it.id;
@@ -35,7 +40,7 @@ public final class FxEngine {
 		second.particle = it.particle2;
 		second.color = it.color2;
 		second.size = it.size;
-		Shapes.Sink b = host.emitter(p, second);
+		Shapes.Sink b = factory.apply(second);
 		if (b == null) return a;
 		int[] k = {0};
 		return (x, y, z) -> {
@@ -44,11 +49,42 @@ public final class FxEngine {
 		};
 	}
 
+	/**
+	 * Gera os pontos de TODOS os cosmeticos equipados de UM jogador num passo, na ordem de prioridade e respeitando os tetos.
+	 * @param maxPlayer teto de pontos deste jogador; @param stepLeft o que resta do teto geral do passo.
+	 * @return pontos gerados (o que deve ser descontado do teto geral); os itens pulados ficam em {@link #skippedLast}.
+	 */
+	public static int emitPlayer(Map<String, String> eq, double x, double y, double z, float bodyYaw, double height, long tick,
+								 Function<Catalog.Item, Shapes.Sink> factory, int maxPlayer, int stepLeft) {
+		skippedLast = 0;
+		if (eq == null || eq.isEmpty()) return 0;
+		Catalog cat = Catalog.get();
+		int mine = 0;
+		for (Slot slot : PRIORITY) {
+			String id = eq.get(slot.key());
+			if (id == null) continue;
+			Catalog.Item it = cat.item(id);
+			if (it == null || it.slot != slot) continue;
+			int cost = Shapes.cost(slot);
+			if (mine + cost > maxPlayer || mine + cost > stepLeft) {
+				skippedLast++;
+				continue;
+			}
+			Shapes.Sink sink = sinkFor(factory, it);
+			if (sink == null) continue;
+			Shapes.emit(slot, it.shape, x, y, z, bodyYaw, height, tick, RND, sink);
+			mine += cost;
+		}
+		return mine;
+	}
+
+	/** Itens pulados por falta de verba na ultima chamada de {@link #emitPlayer} (uso de thread unica: tick do servidor/cliente). */
+	public static int skippedLast;
+
 	/** Chamado a cada tick do servidor; so age a cada Limits.stepTicks ticks. */
 	public static void tick(Host host, long tick, Function<UUID, Map<String, String>> equipped, Predicate<UUID> fxOn) {
 		int step = Math.max(1, Limits.stepTicks);
 		if (tick % step != 0) return;
-		Catalog cat = Catalog.get();
 
 		List<Host.Player> active = new ArrayList<>();
 		for (Host.Player p : host.players()) {
@@ -63,23 +99,11 @@ public final class FxEngine {
 		for (int k = 0; k < n; k++) {
 			Host.Player p = active.get((start + k) % n);
 			Map<String, String> eq = equipped.apply(p.uuid());
-			int mine = 0;
-			for (Slot slot : PRIORITY) {
-				String id = eq.get(slot.key());
-				if (id == null) continue;
-				Catalog.Item it = cat.item(id);
-				if (it == null || it.slot != slot) continue;
-				int cost = Shapes.cost(slot);
-				if (mine + cost > Limits.maxPointsPerPlayer || points + cost > Limits.maxPointsPerStep) {
-					skipped++;
-					continue;
-				}
-				Shapes.Sink sink = sinkFor(host, p, it);
-				if (sink == null) continue;
-				Shapes.emit(slot, it.shape, p.x(), p.y(), p.z(), p.bodyYaw(), p.height(), tick, RND, sink);
-				mine += cost;
-				points += cost;
-			}
+			final Host.Player pp = p;
+			int used = emitPlayer(eq, p.x(), p.y(), p.z(), p.bodyYaw(), p.height(), tick, item -> host.emitter(pp, item),
+				Limits.maxPointsPerPlayer, Limits.maxPointsPerStep - points);
+			skipped += skippedLast;
+			points += used;
 		}
 		lastStepPoints = points;
 		lastStepPlayers = n;

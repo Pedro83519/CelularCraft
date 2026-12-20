@@ -38,6 +38,8 @@ public final class LocalPhone {
 	private static class Store {
 		PhoneData.Settings settings = new PhoneData.Settings();
 		Map<String, Srv> servers = new HashMap<>();
+		/** Cosmeticos equipados no modo local (posicao -> id); valem em todos os servidores sem o CelularCraft deste computador. */
+		Map<String, String> equipped = new java.util.LinkedHashMap<>();
 	}
 
 	private static Store store;
@@ -75,6 +77,7 @@ public final class LocalPhone {
 		}
 		if (store == null) store = new Store();
 		if (store.servers == null) store.servers = new HashMap<>();
+		if (store.equipped == null) store.equipped = new java.util.LinkedHashMap<>();
 		String raw = mc.getCurrentServer() != null ? mc.getCurrentServer().ip : "local";
 		String key = normalizeKey(raw);
 		Srv found = store.servers.get(key);
@@ -135,12 +138,44 @@ public final class LocalPhone {
 			case "profile" -> setProfile(o);
 			case "mutec" -> muteContact(o.has("id") ? o.get("id").getAsString() : "");
 			case "msg" -> sendMsg(mc, o.has("c") ? o.get("c").getAsString() : "", o.has("t") ? o.get("t").getAsString() : "");
+			case "equip" -> equip(o.has("id") && o.get("id").isJsonPrimitive() ? o.get("id").getAsString() : "");
+			case "unequip" -> unequip(o.has("s") && o.get("s").isJsonPrimitive() ? o.get("s").getAsString() : "");
 			default -> {
 				ServerSupport.notice("Chamadas, grupos e audios exigem o CelularCraft instalado no servidor");
 				return;
 			}
 		}
 		push(mc);
+	}
+
+	/** Cosmetico no modo local: a posicao vem do catalogo (como no servidor); id desconhecido e recusado. Os efeitos so aparecem para voce. */
+	private static void equip(String id) {
+		com.celularcraft.cosmetics.Catalog.Item it = com.celularcraft.cosmetics.Catalog.get().item(id);
+		if (it == null) {
+			ServerSupport.notice("Cosmetico desconhecido");
+			return;
+		}
+		store.equipped.put(it.slot.key(), it.id);
+		save();
+	}
+
+	private static void unequip(String slot) {
+		if ("all".equals(slot)) store.equipped.clear();
+		else if (com.celularcraft.cosmetics.Slot.of(slot) != null) store.equipped.remove(slot);
+		else return;
+		save();
+	}
+
+	/** Cosmeticos equipados validos (so ids que existem e batem com a posicao), para o desenho local e a interface. */
+	public static Map<String, String> equippedLocal() {
+		Map<String, String> out = new java.util.LinkedHashMap<>();
+		if (store == null || store.equipped == null) return out;
+		com.celularcraft.cosmetics.Catalog cat = com.celularcraft.cosmetics.Catalog.get();
+		for (Map.Entry<String, String> e : store.equipped.entrySet()) {
+			com.celularcraft.cosmetics.Catalog.Item it = cat.item(e.getValue());
+			if (it != null && it.slot.key().equals(e.getKey())) out.put(e.getKey(), it.id);
+		}
+		return out;
 	}
 
 	private static int clamp(int v, int lo, int hi) {
@@ -165,6 +200,7 @@ public final class LocalPhone {
 				case "notif" -> s.notif = v.getAsBoolean();
 				case "ring" -> s.ring = v.getAsBoolean();
 				case "dnd" -> s.dnd = v.getAsBoolean();
+				case "fx" -> s.fx = v.getAsBoolean();
 				default -> { return; }
 			}
 		} catch (Exception e) {
@@ -294,12 +330,16 @@ public final class LocalPhone {
 		sj.addProperty("notif", s.notif);
 		sj.addProperty("ring", s.ring);
 		sj.addProperty("dnd", s.dnd);
+		sj.addProperty("fx", s.fx);
 		sj.addProperty("bio", s.bio == null ? "" : s.bio);
 		sj.addProperty("banner", s.banner);
 		JsonArray muted = new JsonArray();
 		for (String m : s.muted) muted.add(m);
 		sj.add("muted", muted);
 		root.add("settings", sj);
+		JsonObject cos = new JsonObject();
+		for (Map.Entry<String, String> e : equippedLocal().entrySet()) cos.addProperty(e.getKey(), e.getValue());
+		root.add("cos", cos);
 
 		List<String> online = new ArrayList<>();
 		try {

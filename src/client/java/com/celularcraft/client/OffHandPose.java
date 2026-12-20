@@ -73,8 +73,15 @@ public final class OffHandPose {
 		double[] n = PhoneMesh.norm(-P0[0] + 0.0, -P0[1] + 0.06 * u[1], -P0[2]);
 		n = PhoneMesh.norm(n[0] + u[0] * 0.18 + r[0] * 0.10, n[1] + u[1] * 0.18 + r[1] * 0.10, n[2] + u[2] * 0.18 + r[2] * 0.10);
 		double[][] bas = PhoneMesh.basis(n, new double[]{u[0] + r[0] * 0.14, u[1] + r[1] * 0.14, u[2] + r[2] * 0.14});
-		return new First(S, H, P0, bas);
+		// a ponta do braco (a "palma") fica ATRAS do celular, nunca dentro dele: a caixa do braco tem meia-largura ARM_HALF e a
+		// ponta pode estar inclinada, entao recua ARM_HALF*1.45 + espessura do celular em relacao ao plano de tras.
+		double back = PHONE_HALF_THICK + ARM_HALF * 1.45;
+		double[] H2 = {P0[0] - bas[2][0] * back - bas[1][0] * 0.05, P0[1] - bas[2][1] * back - bas[1][1] * 0.05, P0[2] - bas[2][2] * back - bas[1][2] * 0.05};
+		return new First(S, H2, P0, bas);
 	}
+
+	/** Meia-largura da caixa do braco em 1a pessoa (HeldPhoneRenderer usa o mesmo valor) e meia espessura maxima do celular. */
+	public static final double ARM_HALF = 0.055, PHONE_HALF_THICK = 0.0125;
 
 	private static double[] comb(double[] f, double[] r, double[] u, double a, double b, double c) {
 		return new double[]{f[0] * a + r[0] * b + u[0] * c, f[1] * a + r[1] * b + u[1] * c, f[2] * a + r[2] * b + u[2] * c};

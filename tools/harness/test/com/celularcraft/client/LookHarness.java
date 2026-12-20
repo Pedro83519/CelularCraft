@@ -28,6 +28,37 @@ public class LookHarness {
 		Path repo = Path.of(System.getProperty("repo"));
 		Path tmp = Files.createTempDirectory("cc33");
 
+		// ---------------------------------------------------------------- cosmeticos no modo local (FxEngine.emitPlayer, usado pelo LocalFx)
+		com.celularcraft.cosmetics.Catalog ccat = com.celularcraft.cosmetics.Catalog.get();
+		int itemsOk = 0, itemsAll = 0, creatorItems = 0;
+		boolean[] fin = {true, true};
+		for (com.celularcraft.cosmetics.Catalog.Item it : ccat.items()) {
+			itemsAll++;
+			boolean creator = ccat.collection(it.collection) != null && ccat.collection(it.collection).fanMade();
+			if (creator) creatorItems++;
+			int[] n = {0};
+			java.util.Map<String, String> eq = new java.util.LinkedHashMap<>();
+			eq.put(it.slot.key(), it.id);
+			int used = com.celularcraft.cosmetics.FxEngine.emitPlayer(eq, 100, 64, -50, 37f, 1.8, 40, item -> (x, y, z) -> {
+				n[0]++;
+				fin[0] &= !Double.isNaN(x + y + z) && !Double.isInfinite(x + y + z);
+				fin[1] &= Math.abs(x - 100) < 4 && Math.abs(y - 64) < 5 && Math.abs(z + 50) < 4;
+			}, 32, 300);
+			if (used == com.celularcraft.cosmetics.Shapes.cost(it.slot) && n[0] == used) itemsOk++;
+		}
+		check("cosmeticos locais: todos os " + itemsAll + " itens (" + creatorItems + " de criadores fan-made) geram exatamente o custo da posicao", itemsOk == itemsAll && creatorItems >= 18);
+		check("cosmeticos locais: pontos finitos e perto do jogador", fin[0] && fin[1]);
+		java.util.Map<String, String> lfxAll = new java.util.LinkedHashMap<>();
+		for (com.celularcraft.cosmetics.Slot sl : com.celularcraft.cosmetics.Slot.values()) {
+			for (com.celularcraft.cosmetics.Catalog.Item it : ccat.items(sl)) {
+				lfxAll.put(sl.key(), it.id);
+				break;
+			}
+		}
+		int usedAll = com.celularcraft.cosmetics.FxEngine.emitPlayer(lfxAll, 0, 0, 0, 0f, 1.8, 8, item -> (x, y, z) -> { }, 20, 300);
+		check("cosmeticos locais: respeita o teto por jogador (20) e conta os itens pulados", usedAll <= 20 && com.celularcraft.cosmetics.FxEngine.skippedLast > 0);
+		check("cosmeticos locais: id invalido/posicao errada nao gera nada", com.celularcraft.cosmetics.FxEngine.emitPlayer(java.util.Map.of("halo", "nao_existe", "wings", lfxAll.get("trail")), 0, 0, 0, 0f, 1.8, 8, item -> (x, y, z) -> { }, 32, 300) == 0);
+
 		// ---------------------------------------------------------------- catalogo
 		List<Look> all = PhoneLooks.all();
 		check("catalogo carrega (>= 40 looks)", all.size() >= 40);
@@ -329,6 +360,37 @@ public class LookHarness {
 		double[] toCam = PhoneMesh.norm(-fp.center()[0], -fp.center()[1], -fp.center()[2]);
 		check("1a pessoa: tela voltada para a camera", PhoneMesh.dot(fp.basis()[2], toCam) > 0.9);
 		check("1a pessoa: o braco liga o ombro (fora da tela) a mao", fp.shoulder()[1] < fp.hand()[1] - 0.2 && fp.shoulder()[0] > fp.hand()[0]);
+		// o braco NAO pode atravessar o corpo do celular (reclamacao do jogo: mao aparecendo dentro do aparelho)
+		int worstInside = 0, samples = 0;
+		for (com.celularcraft.looks.PhoneLooks.Model mm : com.celularcraft.looks.PhoneLooks.Model.values()) {
+			PhoneMesh.Dim dm = PhoneMesh.dim(mm);
+			for (float ee : new float[]{1f, 0.8f, 0.5f}) {
+				for (double tt = 0; tt < 6; tt += 1.3) {
+					for (int yawDeg = 0; yawDeg < 360; yawDeg += 60) {
+						for (int pitchDeg = -60; pitchDeg <= 60; pitchDeg += 30) {
+							double yw = Math.toRadians(yawDeg), pt = Math.toRadians(pitchDeg);
+							double[] ff = {-Math.sin(yw) * Math.cos(pt), -Math.sin(pt), Math.cos(yw) * Math.cos(pt)};
+							double[] rr = {-Math.cos(yw), 0, -Math.sin(yw)};
+							double[] uu = {rr[1] * ff[2] - rr[2] * ff[1], rr[2] * ff[0] - rr[0] * ff[2], rr[0] * ff[1] - rr[1] * ff[0]};
+							OffHandPose.First q = OffHandPose.first(ff, rr, uu, ee, tt, false);
+							double[] upH = {uu[0] + rr[0] * 0.2, uu[1] + rr[1] * 0.2, uu[2] + rr[2] * 0.2};
+							for (double[][] quad : PhoneMesh.arm(q.shoulder(), q.hand(), OffHandPose.ARM_HALF, false, upH)) {
+								for (int k = 0; k < 4; k++) {
+									double[] a = quad[k], b = quad[(k + 1) % 4];
+									for (double w = 0; w < 1.0; w += 0.25) {
+										double[] pnt = {a[0] + (b[0] - a[0]) * w - q.center()[0], a[1] + (b[1] - a[1]) * w - q.center()[1], a[2] + (b[2] - a[2]) * w - q.center()[2]};
+										double lx = PhoneMesh.dot(pnt, q.basis()[0]), ly = PhoneMesh.dot(pnt, q.basis()[1]), lz = PhoneMesh.dot(pnt, q.basis()[2]);
+										samples++;
+										if (Math.abs(lx) < dm.hx() && Math.abs(ly) < dm.hy() && Math.abs(lz) < dm.hz() + 0.003) worstInside++;
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+		check("1a pessoa: nenhum ponto do braco dentro do corpo do celular (" + samples + " amostras, 4 modelos, varias poses)", worstInside == 0);
 	}
 
 	private static void dump(Pix p, String name) {

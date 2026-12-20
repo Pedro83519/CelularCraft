@@ -1117,12 +1117,12 @@ public class PhoneScreen extends Screen {
 	}
 
 	// ====================================================================== COSMETICOS
-	private int cosSlot = 0;
+	private int cosSlot = 0, cosColl = 0;
 
 	private void cosmeticsPage() {
 		header("Cosmeticos", true);
-		if (ServerSupport.status() != ServerSupport.Status.SUPPORTED) {
-			String[] msg = {"Os cosmeticos precisam do", "CelularCraft instalado no", "servidor (ou no mundo", "local). Neste servidor o", "celular so envia /msg."};
+		if (ServerSupport.status() != ServerSupport.Status.SUPPORTED && !ServerSupport.local()) {
+			String[] msg = {"Os cosmeticos precisam do", "CelularCraft instalado no", "servidor (ou no mundo", "local). Conecte-se a um", "servidor para usa-los."};
 			for (int i = 0; i < msg.length; i++) text(msg[i], cx0, y0 + 6 + i * 11, t.sub());
 			return;
 		}
@@ -1130,7 +1130,11 @@ public class PhoneScreen extends Screen {
 		Slot[] slots = Slot.values();
 		cosSlot = Math.max(0, Math.min(slots.length - 1, cosSlot));
 		final Slot cur = slots[cosSlot];
-		List<Catalog.Item> items = cat.items(cur);
+		List<Catalog.Collection> colls = cat.collections();
+		cosColl = Math.max(0, Math.min(colls.size(), cosColl));   // 0 = todas as colecoes
+		final String collId = cosColl == 0 ? "" : colls.get(cosColl - 1).id;
+		List<Catalog.Item> items = new ArrayList<>();
+		for (Catalog.Item ci : cat.items(cur)) if (collId.isEmpty() || collId.equals(ci.collection)) items.add(ci);
 		JsonObject eq = ClientState.equipped();
 		String wearing = eq.has(cur.key()) ? eq.get(cur.key()).getAsString() : "";
 
@@ -1149,14 +1153,31 @@ public class PhoneScreen extends Screen {
 		rrect(cx0 + 20, sy, cw - 40, 16, t.surface());
 		textC(cur.label + "  " + (cosSlot + 1) + "/" + slots.length, cx0 + cw / 2, sy + 4, t.text());
 
+		// filtro de colecao (Judelow, Wemmbu, Sharpness...)
+		int fy = sy + 19;
+		button("<", cx0, fy, 18, 14, t.surface2(), t.text(), () -> {
+			cosColl = (cosColl + colls.size()) % (colls.size() + 1);
+			listScroll = 0;
+			rebuildWidgets();
+		});
+		button(">", cx1 - 18, fy, 18, 14, t.surface2(), t.text(), () -> {
+			cosColl = (cosColl + 1) % (colls.size() + 1);
+			listScroll = 0;
+			rebuildWidgets();
+		});
+		rrect(cx0 + 20, fy, cw - 40, 14, t.surface());
+		Catalog.Collection cc = cosColl == 0 ? null : colls.get(cosColl - 1);
+		textC(clip(cc == null ? "Todas as colecoes" : cc.name, cw - 44), cx0 + cw / 2, fy + 3, cc == null ? t.text() : (cc.color | 0xFF000000));
+
 		boolean hasFan = false;
 		for (Catalog.Item fi : items) {
 			Catalog.Collection fc = cat.collection(fi.collection);
 			hasFan |= fc != null && fc.fanMade();
 		}
 		boolean mismatch = !ClientState.catalogMatches();
-		int notes = (hasFan ? 1 : 0) + (mismatch ? 1 : 0);
-		int top = sy + 22, rowH = 26, bottom = y1 - 22 - notes * 10;
+		boolean localMode = ServerSupport.local();
+		int notes = (hasFan ? 1 : 0) + (mismatch ? 1 : 0) + (localMode ? 1 : 0);
+		int top = fy + 18, rowH = 26, bottom = y1 - 22 - notes * 10;
 		int vis = visibleRows(items.size(), rowH, top, bottom);
 		scrollArrows(cx1 - 2);
 		for (int i = 0; i < vis && listScroll + i < items.size(); i++) {
@@ -1177,7 +1198,11 @@ public class PhoneScreen extends Screen {
 			text(clip(Catalog.FAN_LABEL + " (sem vinculo com criadores)", cw), cx0, noteY, t.sub());
 			noteY += 10;
 		}
-		if (mismatch) text(clip("Catalogo difere do servidor (pacotes)", cw), cx0, noteY, t.sub());
+		if (mismatch) {
+			text(clip("Catalogo difere do servidor (pacotes)", cw), cx0, noteY, t.sub());
+			noteY += 10;
+		}
+		if (localMode) text(clip("Modo local: so voce ve os efeitos", cw), cx0, noteY, t.sub());
 
 		// rodape: tirar tudo / efeitos
 		int by = y1 - 18, bw = (cw - 4) / 2;
@@ -1377,16 +1402,17 @@ public class PhoneScreen extends Screen {
 		clientToggle("Celular 3D na mao", ClientConfig.hand3d, y, () -> ClientConfig.hand3d = !ClientConfig.hand3d);
 		clientToggle("Efeitos na tela 3D", ClientConfig.screenFx, y + st, () -> ClientConfig.screenFx = !ClientConfig.screenFx);
 		clientToggle("Botao fechar rapido", ClientConfig.quickClose, y + 2 * st, () -> ClientConfig.quickClose = !ClientConfig.quickClose);
-		stepper("Tamanho", ClientConfig.phoneScale + "%", y + 3 * st + 2,
+		clientToggle("Videochamada: selfie", ClientConfig.selfieCam, y + 3 * st, () -> ClientConfig.selfieCam = !ClientConfig.selfieCam);
+		stepper("Tamanho", ClientConfig.phoneScale + "%", y + 4 * st + 2,
 			() -> ClientConfig.phoneScale = Math.max(70, ClientConfig.phoneScale - 10), () -> ClientConfig.phoneScale = Math.min(130, ClientConfig.phoneScale + 10));
-		stepper("Posicao: lado", String.valueOf(ClientConfig.phoneOffX), y + 4 * st + 4,
+		stepper("Posicao: lado", String.valueOf(ClientConfig.phoneOffX), y + 5 * st + 4,
 			() -> ClientConfig.phoneOffX = Math.max(-10, ClientConfig.phoneOffX - 1), () -> ClientConfig.phoneOffX = Math.min(10, ClientConfig.phoneOffX + 1));
-		stepper("Posicao: altura", String.valueOf(ClientConfig.phoneOffY), y + 5 * st + 6,
+		stepper("Posicao: altura", String.valueOf(ClientConfig.phoneOffY), y + 6 * st + 6,
 			() -> ClientConfig.phoneOffY = Math.max(-10, ClientConfig.phoneOffY - 1), () -> ClientConfig.phoneOffY = Math.min(10, ClientConfig.phoneOffY + 1));
 		LookState ls = Looks.state();
 		boolean ua = ls.unlockAll();
-		int by = y + 6 * st + 8;
-		clientToggle("Liberar todos os looks (teste)", ua, by, () -> {
+		int by = y + 7 * st + 8;
+		if (by + 16 <= y1) clientToggle("Liberar todos os looks (teste)", ua, by, () -> {
 			ls.setUnlockAll(!ls.unlockAll());
 			Looks.version++;
 		});
@@ -1500,10 +1526,16 @@ public class PhoneScreen extends Screen {
 				// indicador de privacidade: sua camera esta enviando a sua tela
 				if (cam) {
 					if ((System.currentTimeMillis() / 600) % 2 == 0) Draw.circle(g, fx + 7, fy + fh - 8, 3, RED);
-					g.drawString(font, PhoneVideo.failed() ? "Captura indisponivel (veja o log)" : "AO VIVO: sua tela", fx + 14, fy + fh - 12, 0xFFFFFFFF, false);
+					g.drawString(font, PhoneVideo.failed() ? "Captura indisponivel (veja o log)" : (ClientConfig.selfieCam ? "AO VIVO: selfie" : "AO VIVO: sua tela"), fx + 14, fy + fh - 12, 0xFFFFFFFF, false);
 				} else {
 					g.drawString(font, "Ligue a camera para enviar sua tela", fx + 4, fy + fh - 12, 0xAAFFFFFF, false);
 				}
+			});
+			// modo da camera: selfie (frontal) ou mundo (a sua visao)
+			button(ClientConfig.selfieCam ? "Selfie" : "Mundo", fx + fw - 38, fy + fh - 16, 34, 12, 0x88000000, WHITE, () -> {
+				ClientConfig.selfieCam = !ClientConfig.selfieCam;
+				ClientConfig.save();
+				rebuildWidgets();
 			});
 		} else {
 			int ay = py + 74;

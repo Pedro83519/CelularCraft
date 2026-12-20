@@ -126,6 +126,7 @@ public class CelularCraftClient implements ClientModInitializer {
 				if (mc.player != null && mc.screen == null && PhoneHud.out) PhoneCamera.request(mc, false, ClientConfig.cameraTimer);
 			}
 			PhoneCamera.tick(mc);
+			LocalFx.tick(mc);
 			PhotoUpload.tick();
 			syncHold(mc);
 		});

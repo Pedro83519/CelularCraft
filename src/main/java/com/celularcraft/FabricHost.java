@@ -69,7 +69,7 @@ public final class FabricHost implements Host {
 	}
 
 	/** Particula do item. "dust" usa a cor e o tamanho do item; as demais particulas tem cor propria. */
-	static ParticleOptions particle(Catalog.Item it) {
+	public static ParticleOptions particle(Catalog.Item it) {
 		if (it.particle.equals("dust")) return new DustParticleOptions(it.color & 0xFFFFFF, it.size);
 		return switch (it.particle) {
 			case "heart" -> ParticleTypes.HEART;

@@ -20,7 +20,7 @@ Os dois lados falam o protocolo `celularcraft:main` ([PROTOCOLO.md](PROTOCOLO.md
 > desenvolvimento nao alcanca `services.gradle.org`, os repositorios do Fabric/Mojang/PaperMC nem o Maven Central, entao
 > **`./gradlew build` nao foi executado em nenhum dos dois componentes**. Por isso **nao ha `.jar` do mod nem do plugin nesta entrega**: eles so devem existir
 > depois que o seu GitHub Actions (`.github/workflows/build.yml`, que agora compila os dois) terminar com sucesso.
-> O que foi feito: verificacao de sintaxe de todos os fontes, **480 verificacoes com stubs** (mais 16 do guarda de separacao com Gradle real) (`tools/harness`) da logica compartilhada
+> O que foi feito: verificacao de sintaxe de todos os fontes, **485 verificacoes com stubs** (mais 16 do guarda de separacao com Gradle real) (`tools/harness`) da logica compartilhada
 > (servidor, protocolo, cosmeticos, galeria, geometria) e uma checagem de tipos do plugin contra substitutos escritos a mao da API do Bukkit.
 > **Stubs nao provam compatibilidade com Minecraft, Fabric nem Paper reais.** Nao houve teste Fabric↔Paper real, nem chamada real com
 > Simple Voice Chat. Detalhes: `TESTES.md` e `RELATORIO-3.3.0.md`.
@@ -127,8 +127,12 @@ Sem moeda, compra, assinatura ou bloqueio. **48 itens em 9 colecoes** e **6 posi
 - **Novas colecoes sem recompilar:** pacotes em `config/celularcraft/packs/` (cliente/servidor Fabric) ou `plugins/CelularCraft/packs/` (Paper), com `creator`, `fan`, `shape`, `particle2`, `color2`.
   Formato, formas, assinaturas e limites: `docs/PACOTES.md`. O servidor valida os itens equipados contra o PROPRIO catalogo (ids falsificados sao recusados) e limita particulas por jogador (32) e no total (300 por passo).
 
+**Cosmeticos em servidor sem o CelularCraft (3.3.0 rev3):** a pagina funciona em modo local e as particulas sao desenhadas pelo seu proprio cliente; **so voce as ve**. Use o filtro de colecao (< >) para chegar em Judelow, Wemmbu e Sharpness. Particulas do Minecraft em "Minimas" escondem os efeitos.
+
 ## Videochamada (servidores com o mod)
-A camera comeca desligada. Ao liga-la, o mod envia ~4 quadros/s da imagem do seu mundo (96 px, PNG, sem HUD nem celular); aparece "AO VIVO" enquanto envia. Nada e gravado.
+A camera comeca desligada. Ao liga-la, o mod envia ~4 quadros/s da imagem do jogo (96 px, PNG, sem HUD nem celular); aparece "AO VIVO" enquanto envia. Nada e gravado.
+- **Modo Selfie (padrao, 3.3.0 rev2):** enquanto a camera esta ligada a visao do jogo passa para a camera **frontal** do Minecraft (F5 frontal), entao o outro jogador ve **o seu personagem de frente**, segurando o celular - uma "webcam dentro do jogo". Ao desligar a camera, encerrar a chamada ou sair do servidor, a sua visao anterior volta. O botao **Selfie/Mundo** na tela da chamada (ou Config. > Tela 3D) alterna para o modo antigo (a sua visao do mundo).
+- Nao e webcam real (o Java nao acessa a camera do computador sem bibliotecas nativas); **nao testado no jogo**.
 
 ## Limites conhecidos
 - A posicao do celular na mao e a pose do braco foram **calculadas, nao ajustadas no jogo** (3.3.0): podem precisar de ajuste (`OffHandPose`, `HeldPhoneRenderer`, opcoes de tamanho/posicao). Sem dedos animados.
