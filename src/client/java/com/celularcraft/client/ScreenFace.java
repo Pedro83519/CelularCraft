@@ -38,6 +38,10 @@ public final class ScreenFace {
 		public int bg = 0xFF14151A, surface = 0xFF1F2128, surface2 = 0xFF2A2D36, text = 0xFFF2F3F5, sub = 0xFF8E93A0, accent = 0xFF0A84FF;
 		public int wall1 = 0xFF2A8A93, wall2 = 0xFF0A1A2F;
 		public Look wallpaperLook;
+		/** Papel de parede escolhido pelo jogador (W x H, ja cortado); tem prioridade sobre o look e o degrade. */
+		public Pix wallpaperPix;
+		/** Foto de perfil escolhida pelo jogador, circular (31 x 31), usada na pagina de perfil. */
+		public Pix avatarPix;
 		public Look effectLook;
 		public String iconShape = "round";
 		public String banner = "";
@@ -60,7 +64,8 @@ public final class ScreenFace {
 	public static void render(Pix p, Model m, long tMs) {
 		boolean wall = m.kind.equals("HOME") || m.kind.equals("CALL") || m.kind.equals("CAMERA");
 		if (m.kind.equals("HOME")) {
-			if (m.wallpaperLook != null) LookArt.wallpaper(p, m.wallpaperLook, 0, 0, W, H);
+			if (m.wallpaperPix != null && m.wallpaperPix.w == W && m.wallpaperPix.h == H) System.arraycopy(m.wallpaperPix.px, 0, p.px, 0, W * H);
+			else if (m.wallpaperLook != null) LookArt.wallpaper(p, m.wallpaperLook, 0, 0, W, H);
 			else p.gradient(0, 0, W, H, m.wall1, m.wall2);
 		} else if (m.kind.equals("CALL")) p.gradient(0, 0, W, H, 0xFF1F2A33, 0xFF080C10);
 		else if (m.kind.equals("CAMERA")) p.gradient(0, 0, W, H, 0xFF161B22, 0xFF06080B);
@@ -265,7 +270,13 @@ public final class ScreenFace {
 		header(p, m);
 		int cy = BAR + 38;
 		p.circle(W / 2, cy, 15, m.accent);
-		p.textC(m.lines.isEmpty() || m.lines.get(0).isEmpty() ? "?" : m.lines.get(0).substring(0, 1).toUpperCase(), W / 2, cy - 4, 0xFFFFFFFF);
+		if (m.avatarPix != null) {
+			Pix a = m.avatarPix;
+			for (int yy = 0; yy < a.h; yy++) for (int xx = 0; xx < a.w; xx++) {
+				int tx = W / 2 - a.w / 2 + xx, ty = cy - a.h / 2 + yy;
+				if (tx >= 0 && tx < W && ty >= 0 && ty < H) p.px[ty * W + tx] = Pix.over(p.px[ty * W + tx], a.px[yy * a.w + xx]);
+			}
+		} else p.textC(m.lines.isEmpty() || m.lines.get(0).isEmpty() ? "?" : m.lines.get(0).substring(0, 1).toUpperCase(), W / 2, cy - 4, 0xFFFFFFFF);
 		int y = cy + 22;
 		for (int i = 0; i < m.lines.size() && y < H - 12; i++) {
 			p.textC(Pix.clip(m.lines.get(i), W - 10), W / 2, y, i == 0 ? m.text : m.sub);

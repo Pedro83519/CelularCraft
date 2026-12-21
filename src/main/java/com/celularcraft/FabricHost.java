@@ -1,15 +1,9 @@
 package com.celularcraft;
 
-import com.celularcraft.cosmetics.Catalog;
-import com.celularcraft.cosmetics.Shapes;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.storage.LevelResource;
 
@@ -66,36 +60,6 @@ public final class FabricHost implements Host {
 	@Override
 	public void send(Host.Player p, byte[] frame) {
 		ServerPlayNetworking.send(((FPlayer) p).sp(), new CelularPayload(frame));
-	}
-
-	/** Particula do item. "dust" usa a cor e o tamanho do item; as demais particulas tem cor propria. */
-	public static ParticleOptions particle(Catalog.Item it) {
-		if (it.particle.equals("dust")) return new DustParticleOptions(it.color & 0xFFFFFF, it.size);
-		return switch (it.particle) {
-			case "heart" -> ParticleTypes.HEART;
-			case "note" -> ParticleTypes.NOTE;
-			case "flame" -> ParticleTypes.FLAME;
-			case "soul_fire_flame" -> ParticleTypes.SOUL_FIRE_FLAME;
-			case "end_rod" -> ParticleTypes.END_ROD;
-			case "enchant" -> ParticleTypes.ENCHANT;
-			case "happy_villager" -> ParticleTypes.HAPPY_VILLAGER;
-			case "snowflake" -> ParticleTypes.SNOWFLAKE;
-			case "electric_spark" -> ParticleTypes.ELECTRIC_SPARK;
-			case "glow" -> ParticleTypes.GLOW;
-			case "witch" -> ParticleTypes.WITCH;
-			case "crit" -> ParticleTypes.CRIT;
-			case "soul" -> ParticleTypes.SOUL;
-			case "cherry_leaves" -> ParticleTypes.CHERRY_LEAVES;
-			case "firework" -> ParticleTypes.FIREWORK;
-			default -> null;
-		};
-	}
-
-	@Override
-	public Shapes.Sink emitter(Host.Player owner, Catalog.Item item) {
-		ParticleOptions po = particle(item);
-		if (po == null || !(((FPlayer) owner).sp().level() instanceof ServerLevel sl)) return null;
-		return (x, y, z) -> sl.sendParticles(po, x, y, z, 1, 0.0, 0.0, 0.0, 0.0);
 	}
 
 	@Override

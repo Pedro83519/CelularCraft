@@ -2,15 +2,8 @@ package com.celularcraft.paper;
 
 import com.celularcraft.Host;
 import com.celularcraft.Protocol;
-import com.celularcraft.cosmetics.Catalog;
-import com.celularcraft.cosmetics.Shapes;
 import net.kyori.adventure.text.Component;
-import org.bukkit.Color;
 import org.bukkit.GameMode;
-import org.bukkit.NamespacedKey;
-import org.bukkit.Particle;
-import org.bukkit.Registry;
-import org.bukkit.World;
 import org.bukkit.plugin.Plugin;
 
 import java.nio.file.Path;
@@ -96,17 +89,6 @@ public final class PaperHost implements Host {
 	public void send(Host.Player p, byte[] frame) {
 		// Paper so entrega se o cliente registrou o canal (minecraft:register) - o mod Fabric faz isso ao entrar.
 		((PPlayer) p).p().sendPluginMessage(plugin, Protocol.CHANNEL, frame);
-	}
-
-	@Override
-	public Shapes.Sink emitter(Host.Player owner, Catalog.Item item) {
-		// Os nomes do catalogo sao os ids vanilla das particulas (heart, note, dust, ...): busca direto no registro.
-		Particle particle = Registry.PARTICLE_TYPE.get(NamespacedKey.minecraft(item.particle));
-		if (particle == null) return null;
-		World w = ((PPlayer) owner).p().getWorld();
-		final Object data = item.particle.equals("dust")
-			? new Particle.DustOptions(Color.fromRGB(item.color & 0xFFFFFF), item.size) : null;
-		return (x, y, z) -> w.spawnParticle(particle, x, y, z, 1, 0.0, 0.0, 0.0, 0.0, data);
 	}
 
 	@Override

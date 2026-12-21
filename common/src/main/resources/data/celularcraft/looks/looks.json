@@ -131,6 +131,62 @@
    "unlock": "days:3"
   },
   {
+   "id": "classico_mini",
+   "cat": "case",
+   "coll": "classico",
+   "name": "Mini Coral",
+   "colors": [
+    "#B8453A",
+    "#FF8A7A",
+    "#FFE3DC"
+   ],
+   "motif": "plain",
+   "model": "mini",
+   "unlock": "photos:8"
+  },
+  {
+   "id": "classico_maxi",
+   "cat": "case",
+   "coll": "classico",
+   "name": "Maxi Ciano",
+   "colors": [
+    "#0E5A6B",
+    "#2BC4DE",
+    "#D2F6FF"
+   ],
+   "motif": "plain",
+   "model": "maxi",
+   "unlock": "messages:15"
+  },
+  {
+   "id": "classico_retro",
+   "cat": "case",
+   "coll": "classico",
+   "name": "Tijolao Retro",
+   "colors": [
+    "#3A3A32",
+    "#A39E83",
+    "#E8E2C0"
+   ],
+   "motif": "grid",
+   "model": "retro",
+   "unlock": "calls:3"
+  },
+  {
+   "id": "classico_pro",
+   "cat": "case",
+   "coll": "classico",
+   "name": "Pro Titanio",
+   "colors": [
+    "#2C2E33",
+    "#9AA0AD",
+    "#E8EAEE"
+   ],
+   "motif": "plain",
+   "model": "pro",
+   "unlock": "days:5"
+  },
+  {
    "id": "classico_icons_vidro",
    "cat": "icons",
    "coll": "classico",
@@ -269,6 +325,34 @@
    "motif": "stars+",
    "model": "slim",
    "unlock": "photos:30"
+  },
+  {
+   "id": "judelow_model_1",
+   "cat": "case",
+   "coll": "judelow",
+   "name": "Modelo Lua Mini",
+   "colors": [
+    "#1B1F4B",
+    "#F5D76E",
+    "#5B4BD6"
+   ],
+   "motif": "stars+",
+   "model": "mini",
+   "unlock": "photos:15"
+  },
+  {
+   "id": "judelow_model_2",
+   "cat": "case",
+   "coll": "judelow",
+   "name": "Modelo Cometa Pro",
+   "colors": [
+    "#5B4BD6",
+    "#F5D76E",
+    "#1B1F4B"
+   ],
+   "motif": "stars+",
+   "model": "pro",
+   "unlock": "messages:40"
   },
   {
    "id": "judelow_wall_1",
@@ -439,6 +523,34 @@
    "unlock": "photos:30"
   },
   {
+   "id": "wemmbu_model_1",
+   "cat": "case",
+   "coll": "wemmbu",
+   "name": "Modelo Tijolo de Forja",
+   "colors": [
+    "#3A1405",
+    "#FFD166",
+    "#F28C28"
+   ],
+   "motif": "embers+",
+   "model": "retro",
+   "unlock": "photos:15"
+  },
+  {
+   "id": "wemmbu_model_2",
+   "cat": "case",
+   "coll": "wemmbu",
+   "name": "Modelo Maxi Brasa",
+   "colors": [
+    "#F28C28",
+    "#FFD166",
+    "#3A1405"
+   ],
+   "motif": "embers+",
+   "model": "maxi",
+   "unlock": "messages:40"
+  },
+  {
    "id": "wemmbu_wall_1",
    "cat": "wallpaper",
    "coll": "wemmbu",
@@ -605,6 +717,34 @@
    "motif": "crystals+",
    "model": "blade",
    "unlock": "photos:30"
+  },
+  {
+   "id": "sharpness_model_1",
+   "cat": "case",
+   "coll": "sharpness",
+   "name": "Modelo Mini Lamina",
+   "colors": [
+    "#1D2530",
+    "#D1243A",
+    "#7FA6C9"
+   ],
+   "motif": "crystals+",
+   "model": "mini",
+   "unlock": "photos:15"
+  },
+  {
+   "id": "sharpness_model_2",
+   "cat": "case",
+   "coll": "sharpness",
+   "name": "Modelo Cristal Pro",
+   "colors": [
+    "#7FA6C9",
+    "#D1243A",
+    "#1D2530"
+   ],
+   "motif": "crystals+",
+   "model": "pro",
+   "unlock": "messages:40"
   },
   {
    "id": "sharpness_wall_1",

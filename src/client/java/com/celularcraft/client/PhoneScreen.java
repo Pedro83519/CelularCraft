@@ -1,8 +1,6 @@
 package com.celularcraft.client;
 
 import com.celularcraft.CelularCraft;
-import com.celularcraft.cosmetics.Catalog;
-import com.celularcraft.cosmetics.Slot;
 import com.celularcraft.looks.PhoneLooks;
 import com.celularcraft.looks.PhoneLooks.Cat;
 import com.celularcraft.looks.PhoneLooks.Look;
@@ -14,10 +12,12 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import org.joml.Matrix3x2fStack;
 
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -35,7 +35,7 @@ import java.util.Set;
  * usam botoes invisiveis por cima. O estado vem sempre do servidor (ClientState).
  */
 public class PhoneScreen extends Screen {
-	private enum Page { HOME, MESSAGES, CHAT, CONTACTS, CALLS, GROUP, APPEARANCE, COSMETICS, SETTINGS, CALL, CAMERA, GALLERY, PHOTO, PROFILE, CONTACT, SHARE, LOOKS, STICKERS, DISPLAY }
+	private enum Page { HOME, MESSAGES, CHAT, CONTACTS, CALLS, GROUP, APPEARANCE, SETTINGS, CALL, CAMERA, GALLERY, PHOTO, PROFILE, CONTACT, SHARE, LOOKS, STICKERS, DISPLAY }
 
 	private interface Op {
 		void draw(GuiGraphics g, int mx, int my);
@@ -160,7 +160,6 @@ public class PhoneScreen extends Screen {
 		e.convTitle = convTitle;
 		e.contactId = contactId;
 		e.profileTab = profileTab;
-		e.cosSlot = cosSlot;
 		e.scroll = scroll;
 		e.listScroll = listScroll;
 		e.lookTab = lookTab;
@@ -191,7 +190,6 @@ public class PhoneScreen extends Screen {
 		convTitle = e.convTitle;
 		contactId = e.contactId;
 		profileTab = Math.min(1, e.profileTab);
-		cosSlot = e.cosSlot;
 		lookTab = e.lookTab;
 		lookColl = e.lookColl;
 		scroll = e.scroll;
@@ -402,7 +400,6 @@ public class PhoneScreen extends Screen {
 			case CALLS -> callsPage();
 			case GROUP -> groupPage();
 			case APPEARANCE -> appearancePage();
-			case COSMETICS -> cosmeticsPage();
 			case SETTINGS -> settingsPage();
 			case CALL -> callPage(call);
 			case CAMERA -> cameraPage();
@@ -424,10 +421,17 @@ public class PhoneScreen extends Screen {
 		final Theme th = t;
 		final int[] wall = Theme.wallpaper(ClientState.setInt("wallpaper"));
 		final Look wallLook = Looks.selected(Cat.WALLPAPER);
+		final boolean wallCustom = CustomImages.hasWallpaper();
+		final int wallVer = CustomImages.wallpaperVersion();
 		op((g, mx, my) -> {
 			Draw.rrect(g, px - 4, py - 4, PW + 8, ph + 8, 0xFF08080B);
 			if (p == Page.HOME) {
-				PixTextures.Tex wt = wallLook == null ? null : PixTextures.get("wall:" + wallLook.id(), PW, ph, pxl -> LookArt.wallpaper(pxl, wallLook, 0, 0, PW, ph));
+				PixTextures.Tex wt = null;
+				if (wallCustom) wt = PixTextures.get("cwall:" + wallVer, PW, ph, pxl -> {
+					Pix cw2 = CustomImages.wallpaperPix(PW, ph);
+					if (cw2 != null) System.arraycopy(cw2.px, 0, pxl.px, 0, PW * ph);
+				});
+				if (wt == null && wallLook != null) wt = PixTextures.get("wall:" + wallLook.id(), PW, ph, pxl -> LookArt.wallpaper(pxl, wallLook, 0, 0, PW, ph));
 				if (wt != null) PixTextures.draw(g, wt, px, py, PW, ph);
 				else g.fillGradient(px + 1, py + 1, px + PW - 1, py + ph - 1, wall[0], wall[1]);
 			}
@@ -569,8 +573,7 @@ public class PhoneScreen extends Screen {
 		apps.add(new AppDef("Perfil", "idcard", 0xFF5E5CE6, Page.PROFILE, 0));
 		if (!local) apps.add(new AppDef("Compartilhar", "share", 0xFF14B8A6, Page.SHARE, 0));
 		apps.add(new AppDef("Aparencia", "palette", 0xFFFF2D55, Page.APPEARANCE, 0));
-		apps.add(new AppDef("Cosmeticos", "sparkle", 0xFFFFB020, Page.COSMETICS, 0));
-		apps.add(new AppDef("Looks", "star", 0xFFFF7A18, Page.LOOKS, 0));
+		apps.add(new AppDef("Cosmeticos", "sparkle", 0xFFFFB020, Page.LOOKS, 0));
 		apps.add(new AppDef("Config.", "gear", 0xFF8E8E93, Page.SETTINGS, 0));
 		List<AppDef> dock = new ArrayList<>();
 		dock.add(new AppDef("Mensagens", "message", 0xFF3B82F6, Page.MESSAGES, ClientState.totalUnread()));
@@ -927,19 +930,35 @@ public class PhoneScreen extends Screen {
 				o.addProperty("c", convId);
 				send("rec", o);
 			});
-			iconBtn("send", cx1 - 9, by + 9, 16, t.accent(), false, () -> {
-				String s = draft.trim();
-				if (s.isEmpty()) return;
-				JsonObject o = new JsonObject();
-				o.addProperty("c", convId);
-				o.addProperty("t", s);
-				send("msg", o);
-				Looks.record(LookState.Stat.MESSAGES);
-				draft = "";
-				box.setValue("");
-				scroll = 0;
-			});
+			chatBox = box;
+			iconBtn("send", cx1 - 9, by + 9, 16, t.accent(), false, this::submitDraft);
 		}
+	}
+
+	/** Campo de mensagem da conversa aberta (null fora do chat). */
+	private EditBox chatBox;
+
+	/** Envia o rascunho da conversa aberta; false se nao ha nada para enviar. Usado pelo botao e pela tecla Enter. */
+	private boolean submitDraft() {
+		String s = draft.trim();
+		if (page != Page.CHAT || convId.isEmpty() || s.isEmpty()) return false;
+		JsonObject o = new JsonObject();
+		o.addProperty("c", convId);
+		o.addProperty("t", s);
+		send("msg", o);
+		Looks.record(LookState.Stat.MESSAGES);
+		draft = "";
+		if (chatBox != null) chatBox.setValue("");
+		scroll = 0;
+		return true;
+	}
+
+	/** Enter (principal ou do teclado numerico) envia a mensagem quando a conversa esta aberta. */
+	@Override
+	public boolean keyPressed(KeyEvent event) {
+		int k = event.key();
+		if ((k == org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER || k == org.lwjgl.glfw.GLFW.GLFW_KEY_KP_ENTER) && page == Page.CHAT && submitDraft()) return true;
+		return super.keyPressed(event);
 	}
 
 	private void startCall(String id, boolean video) {
@@ -984,15 +1003,6 @@ public class PhoneScreen extends Screen {
 			if (ClientState.muted(id)) {
 				icon("bell_off", nx, ry + 2, 9, t.light());
 				nx += 11;
-			}
-			if (c.has("cos") && c.get("cos").isJsonObject()) {
-				for (var ce : c.getAsJsonObject("cos").entrySet()) {
-					Catalog.Item ci = Catalog.get().item(ce.getValue().getAsString());
-					if (ci == null || nx + 9 > cx1 - 58) continue;
-					final int sx = nx;
-					op((g, mx, my) -> Draw.cosmetic(g, font, ci, sx, ry + 2, 9));
-					nx += 10;
-				}
 			}
 			iconBtn("message", cx1 - 54, ry + 12, 16, t.surface2(), t.light(), () -> openChat(CelularCraft.dmId(ClientState.me(), id), name));
 			if (on && mod && !busy && !dnd && !ClientState.isLocal()) {
@@ -1101,126 +1111,30 @@ public class PhoneScreen extends Screen {
 		text("Papel de parede", cx0, wy - 12, t.sub());
 		int curW = ClientState.setInt("wallpaper");
 		int ww = (cw - 6) / 2;
-		int wh = Math.min(60, Math.max(36, (y1 - wy - 14) / 2 - 4));
+		int wh = Math.min(60, Math.max(30, (y1 - wy - 14 - 20) / 2 - 4));
+		final boolean customWall = CustomImages.hasWallpaper();
 		for (int i = 0; i < Theme.WALLPAPERS.length; i++) {
 			int[] c = Theme.WALLPAPERS[i];
 			int wx = cx0 + (i % 2) * (ww + 6), wyy = wy + (i / 2) * (wh + 12);
 			final int idx = i;
-			final boolean sel = i == curW;
+			final boolean sel = i == curW && !customWall;
 			op((g, mx, my) -> {
 				if (sel) g.fill(wx - 2, wyy - 2, wx + ww + 2, wyy + wh + 2, t.accent());
 				g.fillGradient(wx, wyy, wx + ww, wyy + wh, c[0], c[1]);
 				g.drawString(font, Theme.WALLPAPER_NAMES[idx], wx + 3, wyy + wh - 10, WHITE, false);
 			});
-			hit(wx, wyy, ww, wh, () -> set("wallpaper", idx));
+			hit(wx, wyy, ww, wh, () -> {
+				CustomImages.clearWallpaper();
+				set("wallpaper", idx);
+			});
 		}
-	}
-
-	// ====================================================================== COSMETICOS
-	private int cosSlot = 0, cosColl = 0;
-
-	private void cosmeticsPage() {
-		header("Cosmeticos", true);
-		if (ServerSupport.status() != ServerSupport.Status.SUPPORTED && !ServerSupport.local()) {
-			String[] msg = {"Os cosmeticos precisam do", "CelularCraft instalado no", "servidor (ou no mundo", "local). Conecte-se a um", "servidor para usa-los."};
-			for (int i = 0; i < msg.length; i++) text(msg[i], cx0, y0 + 6 + i * 11, t.sub());
-			return;
-		}
-		Catalog cat = Catalog.get();
-		Slot[] slots = Slot.values();
-		cosSlot = Math.max(0, Math.min(slots.length - 1, cosSlot));
-		final Slot cur = slots[cosSlot];
-		List<Catalog.Collection> colls = cat.collections();
-		cosColl = Math.max(0, Math.min(colls.size(), cosColl));   // 0 = todas as colecoes
-		final String collId = cosColl == 0 ? "" : colls.get(cosColl - 1).id;
-		List<Catalog.Item> items = new ArrayList<>();
-		for (Catalog.Item ci : cat.items(cur)) if (collId.isEmpty() || collId.equals(ci.collection)) items.add(ci);
-		JsonObject eq = ClientState.equipped();
-		String wearing = eq.has(cur.key()) ? eq.get(cur.key()).getAsString() : "";
-
-		// seletor de posicao
-		int sy = py + 40;
-		button("<", cx0, sy, 18, 16, t.surface2(), t.text(), () -> {
-			cosSlot = (cosSlot + slots.length - 1) % slots.length;
-			listScroll = 0;
+		int by2 = wy + 2 * (wh + 12) - 8;
+		int half = (cw - 4) / 2;
+		button(customWall ? "Trocar foto..." : "Minha foto...", cx0, by2, customWall ? half : cw, 14, customWall ? t.accent() : t.surface2(), customWall ? WHITE : t.text(), () -> chooseImage(false));
+		if (customWall) button("Remover", cx0 + half + 4, by2, half, 14, t.surface2(), t.text(), () -> {
+			CustomImages.clearWallpaper();
 			rebuildWidgets();
 		});
-		button(">", cx1 - 18, sy, 18, 16, t.surface2(), t.text(), () -> {
-			cosSlot = (cosSlot + 1) % slots.length;
-			listScroll = 0;
-			rebuildWidgets();
-		});
-		rrect(cx0 + 20, sy, cw - 40, 16, t.surface());
-		textC(cur.label + "  " + (cosSlot + 1) + "/" + slots.length, cx0 + cw / 2, sy + 4, t.text());
-
-		// filtro de colecao (Judelow, Wemmbu, Sharpness...)
-		int fy = sy + 19;
-		button("<", cx0, fy, 18, 14, t.surface2(), t.text(), () -> {
-			cosColl = (cosColl + colls.size()) % (colls.size() + 1);
-			listScroll = 0;
-			rebuildWidgets();
-		});
-		button(">", cx1 - 18, fy, 18, 14, t.surface2(), t.text(), () -> {
-			cosColl = (cosColl + 1) % (colls.size() + 1);
-			listScroll = 0;
-			rebuildWidgets();
-		});
-		rrect(cx0 + 20, fy, cw - 40, 14, t.surface());
-		Catalog.Collection cc = cosColl == 0 ? null : colls.get(cosColl - 1);
-		textC(clip(cc == null ? "Todas as colecoes" : cc.name, cw - 44), cx0 + cw / 2, fy + 3, cc == null ? t.text() : (cc.color | 0xFF000000));
-
-		boolean hasFan = false;
-		for (Catalog.Item fi : items) {
-			Catalog.Collection fc = cat.collection(fi.collection);
-			hasFan |= fc != null && fc.fanMade();
-		}
-		boolean mismatch = !ClientState.catalogMatches();
-		boolean localMode = ServerSupport.local();
-		int notes = (hasFan ? 1 : 0) + (mismatch ? 1 : 0) + (localMode ? 1 : 0);
-		int top = fy + 18, rowH = 26, bottom = y1 - 22 - notes * 10;
-		int vis = visibleRows(items.size(), rowH, top, bottom);
-		scrollArrows(cx1 - 2);
-		for (int i = 0; i < vis && listScroll + i < items.size(); i++) {
-			Catalog.Item it = items.get(listScroll + i);
-			Catalog.Collection col = cat.collection(it.collection);
-			boolean on = it.id.equals(wearing);
-			int ry = top + i * rowH;
-			rrect(cx0, ry, cw, rowH - 2, on ? Draw.withAlpha(t.accent(), 0x40) : t.surface());
-			op((g, mx, my) -> Draw.cosmetic(g, font, it, cx0 + 4, ry + 4, 16));
-			text(clip(it.name, cw - 66), cx0 + 26, ry + 3, t.text());
-			text(clip(col == null ? "" : (col.tagShort().isEmpty() ? "" : col.tagShort() + ": ") + col.name, cw - 66), cx0 + 26, ry + 13, col == null ? t.sub() : Draw.withAlpha(col.color, 0xFF));
-			if (on) button("Tirar", cx1 - 36, ry + 4, 34, 16, t.surface2(), t.text(), () -> unequip(cur.key()));
-			else button("Usar", cx1 - 36, ry + 4, 34, 16, t.accent(), WHITE, () -> equip(it.id));
-		}
-		if (items.isEmpty()) text("Nenhum item nesta posicao", cx0, top + 6, t.sub());
-		int noteY = y1 - 22 - notes * 10 + 2;
-		if (hasFan) {
-			text(clip(Catalog.FAN_LABEL + " (sem vinculo com criadores)", cw), cx0, noteY, t.sub());
-			noteY += 10;
-		}
-		if (mismatch) {
-			text(clip("Catalogo difere do servidor (pacotes)", cw), cx0, noteY, t.sub());
-			noteY += 10;
-		}
-		if (localMode) text(clip("Modo local: so voce ve os efeitos", cw), cx0, noteY, t.sub());
-
-		// rodape: tirar tudo / efeitos
-		int by = y1 - 18, bw = (cw - 4) / 2;
-		boolean fx = ClientState.setBool("fx", true);
-		button("Tirar tudo", cx0, by, bw, 16, t.surface2(), t.text(), () -> unequip("all"));
-		button(fx ? "Efeitos: sim" : "Efeitos: nao", cx0 + bw + 4, by, bw, 16, fx ? t.accent() : t.surface2(), fx ? WHITE : t.text(), () -> setBool("fx", !fx));
-	}
-
-	private static void equip(String id) {
-		JsonObject o = new JsonObject();
-		o.addProperty("id", id);
-		send("equip", o);
-	}
-
-	private static void unequip(String slot) {
-		JsonObject o = new JsonObject();
-		o.addProperty("s", slot);
-		send("unequip", o);
 	}
 
 	// ====================================================================== CONFIGURACOES
@@ -1267,7 +1181,7 @@ public class PhoneScreen extends Screen {
 	};
 
 	private void looksPage() {
-		header("Looks", true);
+		header("Cosmeticos", true);
 		Cat[] cats = Cat.values();
 		lookTab = Math.max(0, Math.min(cats.length - 1, lookTab));
 		final Cat cur = cats[lookTab];
@@ -1342,7 +1256,10 @@ public class PhoneScreen extends Screen {
 				});
 			} else {
 				button("Usar", cx1 - 36, ry + 6, 34, 15, t.accent(), WHITE, () -> {
-					if (Looks.select(cur, l.id())) rebuildWidgets();
+					if (Looks.select(cur, l.id())) {
+						if (cur == Cat.WALLPAPER) CustomImages.clearWallpaper();
+						rebuildWidgets();
+					}
 				});
 			}
 		}
@@ -1402,7 +1319,7 @@ public class PhoneScreen extends Screen {
 		clientToggle("Celular 3D na mao", ClientConfig.hand3d, y, () -> ClientConfig.hand3d = !ClientConfig.hand3d);
 		clientToggle("Efeitos na tela 3D", ClientConfig.screenFx, y + st, () -> ClientConfig.screenFx = !ClientConfig.screenFx);
 		clientToggle("Botao fechar rapido", ClientConfig.quickClose, y + 2 * st, () -> ClientConfig.quickClose = !ClientConfig.quickClose);
-		clientToggle("Videochamada: selfie", ClientConfig.selfieCam, y + 3 * st, () -> ClientConfig.selfieCam = !ClientConfig.selfieCam);
+		clientToggle("Videochamada: avatar", ClientConfig.selfieCam, y + 3 * st, () -> ClientConfig.selfieCam = !ClientConfig.selfieCam);
 		stepper("Tamanho", ClientConfig.phoneScale + "%", y + 4 * st + 2,
 			() -> ClientConfig.phoneScale = Math.max(70, ClientConfig.phoneScale - 10), () -> ClientConfig.phoneScale = Math.min(130, ClientConfig.phoneScale + 10));
 		stepper("Posicao: lado", String.valueOf(ClientConfig.phoneOffX), y + 5 * st + 4,
@@ -1509,7 +1426,8 @@ public class PhoneScreen extends Screen {
 			int fx = px + 3, fw = PW - 6;
 			op((g, mx, my) -> {
 				Draw.rrect(g, fx, fy, fw, fh, 0xFF05080C);
-				boolean live = pcam && PhoneVideo.draw(g, fx, fy, fw, fh);
+				// quadros do mundo (se o outro lado esta no modo Mundo) ou o personagem dele de frente (avatar, padrao)
+				boolean live = pcam && (PhoneVideo.draw(g, fx, fy, fw, fh) || PhoneAvatar.draw(g, uuid, who, fx, fy + 18, fx + fw, fy + fh, true, mx, my));
 				if (!live) {
 					int r = Math.max(14, Math.min(24, (fh - 36) / 2));
 					Draw.avatar(g, font, uuid, who, cx, fy + fh / 2 - 6, r, 0x33FFFFFF);
@@ -1523,16 +1441,23 @@ public class PhoneScreen extends Screen {
 				int dur = call.get("dur").getAsInt() + (int) ((System.currentTimeMillis() - ClientState.receivedAt) / 1000);
 				String tm = fmtSec(dur);
 				g.drawString(font, tm, fx + fw - 5 - font.width(tm), fy + 5, 0xFFDDDDDD, false);
-				// indicador de privacidade: sua camera esta enviando a sua tela
+				// sua miniatura (como na tela de FaceTime): o seu personagem de frente, no modo avatar
+				if (cam && ClientConfig.selfieCam) {
+					int pw = 34, pH = 50, pxx = fx + fw - pw - 4, pyy = fy + 22;
+					g.fill(pxx - 1, pyy - 1, pxx + pw + 1, pyy + pH + 1, 0xFFFFFFFF);
+					g.fill(pxx, pyy, pxx + pw, pyy + pH, 0xFF0E141C);
+					PhoneAvatar.draw(g, ClientState.me(), "", pxx, pyy, pxx + pw, pyy + pH, true, mx, my);
+				}
+				// indicador de privacidade
 				if (cam) {
 					if ((System.currentTimeMillis() / 600) % 2 == 0) Draw.circle(g, fx + 7, fy + fh - 8, 3, RED);
-					g.drawString(font, PhoneVideo.failed() ? "Captura indisponivel (veja o log)" : (ClientConfig.selfieCam ? "AO VIVO: selfie" : "AO VIVO: sua tela"), fx + 14, fy + fh - 12, 0xFFFFFFFF, false);
+					g.drawString(font, PhoneVideo.failed() ? "Captura indisponivel (veja o log)" : (ClientConfig.selfieCam ? "AO VIVO: seu avatar" : "AO VIVO: sua tela"), fx + 14, fy + fh - 12, 0xFFFFFFFF, false);
 				} else {
-					g.drawString(font, "Ligue a camera para enviar sua tela", fx + 4, fy + fh - 12, 0xAAFFFFFF, false);
+					g.drawString(font, "Ligue a camera: o outro lado ve voce", fx + 4, fy + fh - 12, 0xAAFFFFFF, false);
 				}
 			});
-			// modo da camera: selfie (frontal) ou mundo (a sua visao)
-			button(ClientConfig.selfieCam ? "Selfie" : "Mundo", fx + fw - 38, fy + fh - 16, 34, 12, 0x88000000, WHITE, () -> {
+			// modo da camera: avatar (o outro lado ve seu personagem de frente; voce segue em 1a pessoa) ou mundo (envia a sua visao)
+			button(ClientConfig.selfieCam ? "Avatar" : "Mundo", fx + fw - 40, fy + fh - 16, 36, 12, 0x88000000, WHITE, () -> {
 				ClientConfig.selfieCam = !ClientConfig.selfieCam;
 				ClientConfig.save();
 				rebuildWidgets();
@@ -1957,6 +1882,7 @@ public class PhoneScreen extends Screen {
 		int ay = bTop + bH;
 		op((g, mx, my) -> Draw.avatar(g, font, myId, myName, cx0 + 20, ay, 15, t.bg()));
 		frameOverlay(cx0 + 20, ay, 15);
+		hit(cx0 + 5, ay - 15, 30, 30, () -> chooseImage(true));
 		bold(clip(myName, cw - 44), cx0 + 40, ay + 3, t.text());
 		text(ClientState.isLocal() ? "Modo local" : sup ? "Online" : "Conectando...", cx0 + 40, ay + 13, t.sub());
 
@@ -2000,18 +1926,21 @@ public class PhoneScreen extends Screen {
 		}
 		y += 30;
 		if (!cmp) {
-			JsonObject eq = ClientState.equipped();
-			int n = 0;
+			final boolean hasPfp = CustomImages.hasProfile();
+			text("Foto de perfil", cx0, y, t.sub());
+			button("Escolher", cx1 - (hasPfp ? 92 : 46), y - 3, 46, 13, t.surface2(), t.text(), () -> chooseImage(true));
+			if (hasPfp) button("Remover", cx1 - 44, y - 3, 44, 13, t.surface2(), t.text(), () -> {
+				CustomImages.clearProfile();
+				rebuildWidgets();
+			});
+			y += 17;
+		}
+		if (!cmp) {
+			Look wc = Looks.selected(Cat.CASE);
+			text("Capa do celular", cx0, y, t.sub());
+			text(clip(wc == null ? "Padrao" : wc.name(), cw - 90), cx0 + 78, y, t.text());
 			final int cy2 = y;
-			text("Cosmeticos", cx0, y, t.sub());
-			for (var ce : eq.entrySet()) {
-				Catalog.Item it = Catalog.get().item(ce.getValue().getAsString());
-				if (it == null) continue;
-				final int sx = cx0 + n * 13;
-				op((g, mx, my) -> Draw.cosmetic(g, font, it, sx, cy2 + 10, 11));
-				n++;
-			}
-			if (n == 0) text("Nenhum equipado", cx0 + 52, y, t.sub());
+			button("Trocar", cx1 - 42, cy2 - 3, 42, 13, t.surface2(), t.text(), () -> go(Page.LOOKS));
 		}
 		int by = y1 - 18;
 		int bw = sup ? (cw - 4) / 2 : cw;
@@ -2021,6 +1950,47 @@ public class PhoneScreen extends Screen {
 			shareTo = "";
 			go(Page.SHARE);
 		});
+	}
+
+	/** Abre a janela de arquivos do sistema para escolher a foto de perfil (profile) ou o papel de parede. */
+	private void chooseImage(boolean profile) {
+		FilePicker.pickImage(profile ? "Escolha a foto de perfil" : "Escolha o papel de parede", path -> {
+			if (path == null) Toasts.info("Nenhum arquivo. Se a janela nao abriu, arraste a imagem para o jogo");
+			else importImage(profile, path);
+		});
+	}
+
+	/** Importa fora da thread principal (ler e reduzir uma imagem grande pode demorar) e avisa o resultado. */
+	private void importImage(boolean profile, Path path) {
+		Toasts.info("Carregando imagem...");
+		Thread th = new Thread(() -> {
+			String err = null;
+			try {
+				if (profile) CustomImages.importProfile(path);
+				else CustomImages.importWallpaper(path);
+			} catch (ImageFit.ImageException e) {
+				err = e.getMessage();
+			} catch (Throwable e) {
+				CelularCraft.LOGGER.warn("Nao foi possivel importar a imagem {}", path, e);
+				err = "Nao foi possivel usar esta imagem";
+			}
+			final String fe = err;
+			Minecraft.getInstance().execute(() -> {
+				Toasts.info(fe != null ? fe : profile ? "Foto de perfil atualizada" : "Papel de parede atualizado");
+				if (Minecraft.getInstance().screen == this) rebuildWidgets();
+			});
+		}, "celularcraft-image-import");
+		th.setDaemon(true);
+		th.start();
+	}
+
+	/** Arrastar uma imagem para a janela do jogo: na pagina Perfil vira foto de perfil, em Aparencia vira papel de parede. */
+	@Override
+	public void onFilesDrop(List<Path> paths) {
+		if (paths == null || paths.isEmpty()) return;
+		if (page == Page.PROFILE) importImage(true, paths.get(0));
+		else if (page == Page.APPEARANCE) importImage(false, paths.get(0));
+		else Toasts.info("Abra Perfil ou Aparencia e solte a imagem aqui");
 	}
 
 	private void profilePrivacy(int y, boolean sup) {
@@ -2119,17 +2089,6 @@ public class PhoneScreen extends Screen {
 		} else {
 			text("Sem frase de perfil", cx0, y + 2, t.sub());
 			y += 14;
-		}
-		if (c.has("cos") && c.get("cos").isJsonObject() && !cmp) {
-			text("Cosmeticos", cx0, y, t.sub());
-			int n = 0;
-			for (var ce : c.getAsJsonObject("cos").entrySet()) {
-				Catalog.Item it = Catalog.get().item(ce.getValue().getAsString());
-				if (it == null) continue;
-				final int sx = cx0 + n * 13, sy = y + 10;
-				op((g, mx, my) -> Draw.cosmetic(g, font, it, sx, sy, 11));
-				n++;
-			}
 		}
 		// acoes (ancoradas embaixo)
 		boolean canCall = on && mod && !busy && !dnd && sup && !blk;

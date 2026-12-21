@@ -1,7 +1,5 @@
 package com.celularcraft;
 
-import com.celularcraft.cosmetics.Catalog;
-import com.celularcraft.cosmetics.Shapes;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -60,9 +58,6 @@ public interface Host {
 
 	/** Envia um quadro do protocolo (ja com no maximo {@link Protocol#MAX_WIRE} bytes) pelo canal celularcraft:main. */
 	void send(Player p, byte[] frame);
-
-	/** Gerador de particulas para o item; null se a plataforma nao conhece a particula. Cada chamada emite UMA particula. */
-	Shapes.Sink emitter(Player owner, Catalog.Item item);
 
 	/** Nome da implementacao, informado no WELCOME (ex.: "paper", "fabric"). */
 	String implName();

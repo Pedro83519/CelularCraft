@@ -37,7 +37,7 @@ Todo payload e um **quadro**: `u8 tipo` + corpo. Inteiros em **big-endian**; `UT
 | FRAG | 0x1F | S→C | `u16 idMsg, u16 indice, u16 total` + ate 30000 bytes |
 
 Os comandos JSON (`"a"`: `sync`, `set`, `msg`, `grp`, `leave`, `mutec`, `call`, `accept`, `end`, `mute`, `cam`, `rec`, `recstop`,
-`reccancel`, `play`, `equip`, `unequip`, `hold`, `profile`, `block`, `pstart`, `pget`, `pdel`, `loc`, `card`) sao validados
+`reccancel`, `play`, `hold`, `profile`, `block`, `pstart`, `pget`, `pdel`, `loc`, `card`) sao validados
 campo a campo pelo servidor (`PhoneManager`); o estado enviado ao cliente traz tambem `catd` (resumo do catalogo, 12 hex).
 
 ## 3. Recursos (bits de HELLO / WELCOME)
@@ -46,7 +46,7 @@ campo a campo pelo servidor (`PhoneManager`); o estado enviado ao cliente traz t
 | 1 | F_MESSAGES | mensagens, contatos, grupos, chamadas (sinalizacao), perfil, privacidade |
 | 2 | F_PHOTOS | fotos, localizacao, cartao de perfil |
 | 4 | F_VIDEO | quadros de videochamada |
-| 8 | F_COSMETICS | cosmeticos |
+| 8 | F_COSMETICS | (reservado; mantido por compatibilidade: antes particulas, hoje capas via HELD) |
 | 16 | F_HELD | celular na mao visivel para outros jogadores |
 | 32 | F_VOICE | **so no WELCOME**: a integracao com o Simple Voice Chat esta **operante agora** (servidor de voz iniciado e CelularCraft registrado); a mera presenca do SVC nao basta. Avaliado a cada handshake; so muda para um cliente quando ele refaz o handshake (reconexao) |
 
@@ -82,12 +82,11 @@ recebem novos valores; mudanca incompativel incrementa `MIN_VERSION`.
 - **Identidade:** o servidor usa o UUID/nome que a propria plataforma fornece (`Player.getUniqueId()`); nada no protocolo carrega
   identidade. Coordenadas compartilhadas vem do servidor, nao do cliente. Destinatarios, participantes de conversa, grupos,
   bloqueios e privacidade sao checados no servidor.
-- **Cosmeticos:** o cliente so envia o **id** do item; o servidor procura no PROPRIO catalogo e ignora slot/forma enviados.
   Id desconhecido ou falsificado: recusado.
 
 ## 7. Jogadores sem o mod
 Nao recebem nenhum quadro, nem tentativa de envio. Recebem apenas o que qualquer jogador vanilla recebe: avisos na barra de acao
-(mensagem/chamada para eles) e as particulas dos cosmeticos (particulas comuns).
+(mensagem/chamada para eles) .
 
 ## 8. Fora do protocolo (o que **nao** usa este canal)
 - Audio das chamadas: Simple Voice Chat (UDP, porta 24454 por padrao). O CelularCraft so faz a sinalizacao e roteia o audio pela API do SVC.
@@ -99,3 +98,6 @@ Nao recebem nenhum quadro, nem tentativa de envio. Recebem apenas o que qualquer
 - O servidor valida o id contra o catalogo embutido (`data/celularcraft/looks/looks.json`); id invalido, de outra categoria ou acima do limite e **substituido pela capa padrao**. Nada mais dos looks (papel de parede, icones, adesivos...) trafega no protocolo.
 - O servidor reenvia a quem tem o mod quando o jogador saca/guarda **ou troca de capa**; quem entra depois recebe o estado atual dos que estao com o celular na mao.
 - Adesivos nao tem quadro proprio: sao mensagens de texto com o token `[[st:ID]]`.
+
+## 10. 3.3.0 rev4: particulas removidas
+Os comandos `equip`/`unequip`, os campos `cos`/`catd` do estado e a configuracao `fx` foram **removidos**. Um cliente antigo que ainda envie `equip` e ignorado sem erro (comando desconhecido); um servidor antigo continua compativel com o cliente novo (o campo `cos` ausente e tratado como "nada equipado").

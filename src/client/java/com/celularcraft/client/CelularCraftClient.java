@@ -68,6 +68,7 @@ public class CelularCraftClient implements ClientModInitializer {
 		));
 
 		ClientConfig.load();
+		CustomImages.setDir(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("celularcraft").resolve("custom"));
 		photoKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
 			"key.celularcraft.take_photo",
 			InputConstants.Type.KEYSYM,
@@ -104,6 +105,7 @@ public class CelularCraftClient implements ClientModInitializer {
 			LocalPhone.reset();
 			PhoneHud.reset();
 			PhoneVideo.reset();
+			PhoneAvatar.reset();
 			PhoneCamera.reset(client);
 			PhotoUpload.reset();
 			RemotePhotos.reset();
@@ -123,10 +125,12 @@ public class CelularCraftClient implements ClientModInitializer {
 			}
 			while (photoKey.consumeClick()) {
 				// foto rapida: com o celular na mao (a camera esta nele) e sem nenhuma tela aberta
-				if (mc.player != null && mc.screen == null && PhoneHud.out) PhoneCamera.request(mc, false, ClientConfig.cameraTimer);
+				if (mc.player != null && mc.screen == null) {
+					if (PhoneHud.out) PhoneCamera.request(mc, false, ClientConfig.cameraTimer);
+					else Toasts.push("Camera", "Pegue o celular (tecla O) para tirar foto com N");
+				}
 			}
 			PhoneCamera.tick(mc);
-			LocalFx.tick(mc);
 			PhotoUpload.tick();
 			syncHold(mc);
 		});

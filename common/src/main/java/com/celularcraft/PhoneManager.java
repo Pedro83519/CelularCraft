@@ -4,8 +4,6 @@ import com.celularcraft.PhoneData.CallLog;
 import com.celularcraft.PhoneData.Conv;
 import com.celularcraft.PhoneData.Msg;
 import com.celularcraft.PhoneData.Settings;
-import com.celularcraft.cosmetics.Catalog;
-import com.celularcraft.cosmetics.FxEngine;
 import com.celularcraft.voice.Voice;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
@@ -69,7 +67,6 @@ public class PhoneManager {
 	private final Map<UUID, Rec> recs = new ConcurrentHashMap<>();
 	private final Map<UUID, long[]> rate = new HashMap<>();
 	private final Map<UUID, Long> lastFrame = new ConcurrentHashMap<>();
-	private final Map<UUID, Long> lastEquip = new HashMap<>();
 	/** Jogadores no meio da saida: o evento de desconexao pode rodar com o jogador ainda na lista do servidor. */
 	private final Set<UUID> leaving = ConcurrentHashMap.newKeySet();
 	/** Jogadores com o celular na mao (so avisa quem tem o mod, para o modelo 3D aparecer). */
@@ -110,7 +107,6 @@ public class PhoneManager {
 		recs.clear();
 		rate.clear();
 		lastFrame.clear();
-		lastEquip.clear();
 		uploads.clear();
 		lastPhoto.clear();
 		lastShare.clear();
@@ -139,7 +135,6 @@ public class PhoneManager {
 		recs.clear();
 		rate.clear();
 		lastFrame.clear();
-		lastEquip.clear();
 		uploads.clear();
 		lastPhoto.clear();
 		lastShare.clear();
@@ -231,7 +226,6 @@ public class PhoneManager {
 		recs.remove(id);
 		rate.remove(id);
 		lastFrame.remove(id);
-		lastEquip.remove(id);
 		uploads.remove(id);
 		lastPhoto.remove(id);
 		lastShare.remove(id);
@@ -260,7 +254,6 @@ public class PhoneManager {
 		tick++;
 		if (host == null) return;
 		if (dirty && tick % 100 == 0) save();
-		FxEngine.tick(host, tick, this::equippedOf, id -> settings(id).fx);
 		if (tick % 40 == 0 && !uploads.isEmpty()) {
 			for (Map.Entry<UUID, Upload> e : new ArrayList<>(uploads.entrySet())) {
 				if (tick - e.getValue().start > UPLOAD_TIMEOUT_TICKS) uploads.remove(e.getKey());
@@ -385,7 +378,6 @@ public class PhoneManager {
 			case "recstop" -> stopRec(p, true);
 			case "reccancel" -> stopRec(p, false);
 			case "play" -> playAudio(p, str(o, "id"));
-			case "equip" -> equip(p, str(o, "id"));
 			case "hold" -> setHeld(p, o.has("v") && o.get("v").isJsonPrimitive() && o.get("v").getAsBoolean(), str(o, "look"));
 			case "profile" -> setProfile(p, o);
 			case "block" -> toggleBlock(p, str(o, "id"));
@@ -394,7 +386,6 @@ public class PhoneManager {
 			case "pdel" -> photoDelete(p, str(o, "id"));
 			case "loc" -> shareLocation(p, str(o, "c"));
 			case "card" -> shareCard(p, str(o, "c"));
-			case "unequip" -> unequip(p, str(o, "s"));
 			default -> { }
 		}
 	}
@@ -446,7 +437,6 @@ public class PhoneManager {
 				case "notif" -> s.notif = v.getAsBoolean();
 				case "ring" -> s.ring = v.getAsBoolean();
 				case "dnd" -> s.dnd = v.getAsBoolean();
-				case "fx" -> s.fx = v.getAsBoolean();
 				case "photos" -> s.photos = clamp(v.getAsInt(), 0, 2);
 				default -> { return; }
 			}
@@ -457,65 +447,8 @@ public class PhoneManager {
 		sendState(p);
 	}
 
-	// ------------------------------------------------------------ cosmeticos
-	/** Cosmeticos equipados do jogador, ja filtrados: so ids que existem no catalogo e batem com a posicao. */
-	private Map<String, String> equippedOf(UUID id) {
-		Map<String, String> out = new LinkedHashMap<>();
-		Map<String, String> raw = data.equipped == null || id == null ? null : data.equipped.get(id.toString());
-		if (raw == null) return out;
-		Catalog cat = Catalog.get();
-		for (Map.Entry<String, String> e : raw.entrySet()) {
-			Catalog.Item it = cat.item(e.getValue());
-			if (it != null && it.slot.key().equals(e.getKey())) out.put(e.getKey(), it.id);
-		}
-		return out;
-	}
-
-	/** O servidor decide a posicao pelo catalogo; o cliente so informa o id. Ids desconhecidos sao recusados. */
-	private void equip(Host.Player p, String itemId) {
-		Catalog.Item it = Catalog.get().item(itemId);
-		if (it == null) {
-			notice(p, "Cosmetico desconhecido");
-			return;
-		}
-		if (!cosmeticCooldown(p)) return;
-		if (data.equipped == null) data.equipped = new HashMap<>();
-		Map<String, String> m = data.equipped.computeIfAbsent(p.uuid().toString(), x -> new LinkedHashMap<>());
-		if (it.id.equals(m.get(it.slot.key()))) {
-			sendState(p);
-			return;
-		}
-		m.put(it.slot.key(), it.id);
-		cosmeticsChanged();
-	}
-
-	/** slot = posicao a limpar, ou "all" para tirar tudo. */
-	private void unequip(Host.Player p, String slot) {
-		if (data.equipped == null || !cosmeticCooldown(p)) return;
-		Map<String, String> m = data.equipped.get(p.uuid().toString());
-		if (m == null || m.isEmpty()) {
-			sendState(p);
-			return;
-		}
-		if ("all".equals(slot)) m.clear();
-		else if (com.celularcraft.cosmetics.Slot.of(slot) == null || m.remove(slot) == null) {
-			sendState(p);
-			return;
-		}
-		if (m.isEmpty()) data.equipped.remove(p.uuid().toString());
-		cosmeticsChanged();
-	}
-
-	/** No maximo uma troca a cada 4 ticks por jogador. */
-	private boolean cosmeticCooldown(Host.Player p) {
-		Long last = lastEquip.get(p.uuid());
-		if (last != null && tick - last < 4) return false;
-		lastEquip.put(p.uuid(), tick);
-		return true;
-	}
-
 	/** Todos os jogadores com o mod recebem o estado novo (a selecao aparece sincronizada nos contatos). */
-	private void cosmeticsChanged() {
+	private void broadcastState() {
 		markDirty();
 		if (host == null) return;
 		for (Host.Player o : host.players()) sendState(o);
@@ -573,7 +506,7 @@ public class PhoneManager {
 		if (o.has("bio") && o.get("bio").isJsonPrimitive()) s.bio = cleanBio(o.get("bio").getAsString());
 		int b = intOf(o, "banner");
 		if (b >= 0) s.banner = clamp(b, 0, 7);
-		cosmeticsChanged();   // grava e reenvia o estado a todos (a frase aparece nos contatos)
+		broadcastState();   // grava e reenvia o estado a todos (a frase aparece nos contatos)
 	}
 
 	private boolean blockedBy(UUID target, UUID from) {
@@ -1100,7 +1033,6 @@ public class PhoneManager {
 		UUID me = p.uuid();
 		JsonObject root = new JsonObject();
 		root.addProperty("me", me.toString());
-		root.addProperty("catd", Catalog.get().digest());   // impressao digital do catalogo de cosmeticos do servidor
 
 		Settings s = settings(me);
 		JsonObject sj = new JsonObject();
@@ -1111,7 +1043,6 @@ public class PhoneManager {
 		sj.addProperty("notif", s.notif);
 		sj.addProperty("ring", s.ring);
 		sj.addProperty("dnd", s.dnd);
-		sj.addProperty("fx", s.fx);
 		sj.addProperty("photos", s.photos);
 		sj.addProperty("bio", s.bio == null ? "" : s.bio);
 		sj.addProperty("banner", s.banner);
@@ -1122,7 +1053,6 @@ public class PhoneManager {
 		for (String m : s.muted) muted.add(m);
 		sj.add("muted", muted);
 		root.add("settings", sj);
-		root.add("cos", GSON.toJsonTree(equippedOf(me)));
 
 		JsonArray contacts = new JsonArray();
 		for (Map.Entry<String, String> e : data.names.entrySet()) {
@@ -1140,10 +1070,6 @@ public class PhoneManager {
 			c.addProperty("bio", cs.bio == null ? "" : cs.bio);
 			c.addProperty("ban", cs.banner);
 			c.addProperty("blk", s.blocked.contains(e.getKey()));
-			if (cp != null) {
-				Map<String, String> ce = equippedOf(cid);
-				if (!ce.isEmpty()) c.add("cos", GSON.toJsonTree(ce));
-			}
 			contacts.add(c);
 		}
 		root.add("contacts", contacts);

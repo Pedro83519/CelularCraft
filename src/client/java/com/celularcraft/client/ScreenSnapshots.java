@@ -55,6 +55,8 @@ public final class ScreenSnapshots {
 		m.wall1 = w[0];
 		m.wall2 = w[1];
 		m.wallpaperLook = Looks.selected(Cat.WALLPAPER);
+		m.wallpaperPix = CustomImages.wallpaperPix(ScreenFace.W, ScreenFace.H);
+		m.avatarPix = CustomImages.profileCircle(31);
 		m.effectLook = Looks.selected(Cat.EFFECT);
 		m.iconShape = Looks.iconShape();
 		m.dnd = ClientState.setBool("dnd", false);
@@ -145,7 +147,7 @@ public final class ScreenSnapshots {
 				m.rows.add(new ScreenFace.Row("Nao perturbe", "", ClientState.setBool("dnd", false) ? 1 : 0, 0, 0, ""));
 				m.rows.add(new ScreenFace.Row("Celular 3D na mao", "", ClientConfig.hand3d ? 1 : 0, 0, 0, ""));
 			}
-			case "APPEARANCE", "COSMETICS", "LOOKS", "STICKERS", "SHARE" -> {
+			case "APPEARANCE", "LOOKS", "STICKERS", "SHARE" -> {
 				m.kind = "TEXT";
 				LookState ls = Looks.state();
 				if (page.equals("SHARE")) {
@@ -226,8 +228,7 @@ public final class ScreenSnapshots {
 			case "CALLS" -> "Chamadas";
 			case "GROUP" -> "Grupos";
 			case "APPEARANCE" -> "Aparencia";
-			case "COSMETICS" -> "Cosmeticos";
-			case "LOOKS" -> "Looks";
+			case "LOOKS" -> "Cosmeticos";
 			case "STICKERS" -> "Adesivos";
 			case "SETTINGS" -> "Config.";
 			case "CALL" -> "Chamada";

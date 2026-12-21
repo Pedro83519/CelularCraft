@@ -22,9 +22,7 @@ Dependencias `compileOnly`: `io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT` e
 ## Arquivos e configuracao (`plugins/CelularCraft/`)
 | Arquivo | Uso |
 |---|---|
-| `data/` | dados multiplayer (mensagens, grupos, perfis, bloqueios, cosmeticos equipados, fotos em `photos/`) - faca backup |
-| `cosmetics.json` | `{"stepTicks":4,"maxPointsPerPlayer":32,"maxPointsPerStep":300}`; veja `../docs/PACOTES.md` secao 6 |
-| `packs/<nome>/pack.json` | colecoes extras sem recompilar; `docs/PACOTES.md` |
+| `data/` | dados multiplayer (mensagens, grupos, perfis, bloqueios, fotos em `photos/`) - faca backup |
 | `trusted-creators.json` | chaves Ed25519 de criadores confiaveis (selo "Oficial") |
 
 ## Comandos e permissoes
@@ -32,6 +30,6 @@ Dependencias `compileOnly`: `io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT` e
 
 ## O que o plugin faz / nao faz
 - Faz: handshake e validacao do protocolo, limites de tamanho e frequencia, mensagens/contatos/grupos, chamadas (sinalizacao + audio via API do Simple Voice Chat),
-  fotos, localizacao (coordenadas do servidor), perfis, privacidade/bloqueios, validacao e emissao de cosmeticos, persistencia.
+  fotos, localizacao (coordenadas do servidor), perfis, privacidade/bloqueios, validacao da capa do celular, persistencia.
 - Nao faz: nao exige que ninguem tenha o mod; nao envia nada especifico do CelularCraft a quem nao concluiu o handshake; nao autentica jogadores nem altera `online-mode`.
 - Limite conhecido: o angulo do corpo para as asas e aproximado pelo da cabeca.

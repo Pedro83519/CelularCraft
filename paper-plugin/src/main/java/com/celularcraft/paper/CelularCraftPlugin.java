@@ -4,9 +4,6 @@ import com.celularcraft.Log;
 import com.celularcraft.PhoneManager;
 import com.celularcraft.Protocol;
 import com.celularcraft.ServerProtocol;
-import com.celularcraft.cosmetics.Catalog;
-import com.celularcraft.cosmetics.FxEngine;
-import com.celularcraft.cosmetics.Limits;
 import com.celularcraft.voice.Voice;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -26,7 +23,7 @@ import java.util.logging.Level;
 /**
  * CelularCraft para servidores Paper/Purpur (sem Fabric no servidor). Fala o protocolo celularcraft:main
  * (PROTOCOLO.md) com os clientes que tem o mod Fabric; jogadores sem o mod entram normalmente e nao recebem nada
- * especifico do CelularCraft, alem dos avisos de barra de acao (mensagens/chamadas) e das particulas dos cosmeticos.
+ * especifico do CelularCraft, alem dos avisos de barra de acao (mensagens/chamadas).
  */
 public final class CelularCraftPlugin extends JavaPlugin implements Listener, PluginMessageListener {
 	private PaperHost host;
@@ -52,7 +49,6 @@ public final class CelularCraftPlugin extends JavaPlugin implements Listener, Pl
 			else getLogger().log(l, m);
 		});
 		Path root = getDataFolder().toPath();
-		loadCosmetics(root);
 
 		boolean svc = getServer().getPluginManager().isPluginEnabled("voicechat");
 		host = new PaperHost(this, root.resolve("data"));
@@ -85,11 +81,6 @@ public final class CelularCraftPlugin extends JavaPlugin implements Listener, Pl
 
 		getLogger().info("CelularCraft " + getPluginMeta().getVersion() + " ativo: protocolo " + Protocol.VERSION
 			+ ", canal " + Protocol.CHANNEL + ", Simple Voice Chat: " + voiceState());
-	}
-
-	private void loadCosmetics(Path root) {
-		Limits.load(root.resolve("cosmetics.json"));
-		Catalog.set(Catalog.load(root.resolve("packs"), root.resolve("trusted-creators.json")));
 	}
 
 	@Override
@@ -136,20 +127,14 @@ public final class CelularCraftPlugin extends JavaPlugin implements Listener, Pl
 				s.sendMessage("Jogadores online: " + host.onlineCount() + ", com o mod: " + PhoneManager.I.moddedCount());
 				s.sendMessage("Quadros aceitos/descartados: " + ServerProtocol.accepted + "/" + ServerProtocol.dropped);
 				s.sendMessage("Simple Voice Chat: " + voiceState());
-				s.sendMessage("Cosmeticos: " + Catalog.get().collections().size() + " colecoes, " + Catalog.get().items().size() + " itens; "
-					+ "ultimo passo: " + FxEngine.lastStepPoints + " pontos, " + FxEngine.lastStepPlayers + " jogadores");
 			}
-			case "reload" -> {
-				loadCosmetics(getDataFolder().toPath());
-				s.sendMessage("Cosmeticos recarregados: " + Catalog.get().items().size() + " itens. (Dados de jogadores nao mudam.)");
-			}
-			default -> s.sendMessage("Uso: /" + label + " <status|reload>");
+			default -> s.sendMessage("Uso: /" + label + " status");
 		}
 		return true;
 	}
 
 	@Override
 	public List<String> onTabComplete(CommandSender s, Command c, String alias, String[] a) {
-		return a.length == 1 ? List.of("status", "reload") : List.of();
+		return a.length == 1 ? List.of("status") : List.of();
 	}
 }

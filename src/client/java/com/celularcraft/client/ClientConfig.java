@@ -22,7 +22,7 @@ public final class ClientConfig {
 	public static boolean screenFx = true;
 	/** Mostrar o botao de fechar rapido no canto do celular. */
 	public static boolean quickClose = true;
-	/** Videochamada: true = camera frontal (selfie: o jogo mostra voce de frente enquanto a camera esta ligada); false = a visao do mundo. */
+	/** Videochamada com a camera ligada: true = avatar (o outro lado ve o seu personagem de frente; nenhuma imagem e enviada); false = envia a imagem do mundo na sua visao. */
 	public static boolean selfieCam = true;
 	/** Atraso do temporizador da camera em segundos (0 = foto imediata). */
 	public static int cameraTimer = 0;

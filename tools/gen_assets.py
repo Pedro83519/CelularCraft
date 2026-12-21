@@ -42,6 +42,10 @@ add("classico_vermelho", "case", "classico", "Vermelho Rubi", ["#8E1B26", "#FF45
 add("classico_menta", "case", "classico", "Menta", ["#1E6B5E", "#34D1B2", "#C8FFF1"], "plain", unlock="calls:1")
 add("classico_robusta", "case", "classico", "Robusta Verde", ["#2B3A2B", "#5C7F4A", "#D2C46B"], "grid", "rugged", "photos:20")
 add("classico_fina", "case", "classico", "Fina Grafite", ["#24262C", "#4C505C", "#C3C7D1"], "plain", "slim", "days:3")
+add("classico_mini", "case", "classico", "Mini Coral", ["#B8453A", "#FF8A7A", "#FFE3DC"], "plain", "mini", "photos:8")
+add("classico_maxi", "case", "classico", "Maxi Ciano", ["#0E5A6B", "#2BC4DE", "#D2F6FF"], "plain", "maxi", "messages:15")
+add("classico_retro", "case", "classico", "Tijolao Retro", ["#3A3A32", "#A39E83", "#E8E2C0"], "grid", "retro", "calls:3")
+add("classico_pro", "case", "classico", "Pro Titanio", ["#2C2E33", "#9AA0AD", "#E8EAEE"], "plain", "pro", "days:5")
 add("classico_icons_vidro", "icons", "classico", "Icones Vidro", ["#FFFFFF", "#FFFFFF", "#FFFFFF"], "glass")
 add("classico_icons_bolha", "icons", "classico", "Icones Bolha", ["#FFFFFF", "#FFFFFF", "#FFFFFF"], "circle", unlock="messages:3")
 add("classico_frame_anel", "frame", "classico", "Anel Simples", ["#FFFFFF", "#8E8E93", "#FFFFFF"], "ring")
@@ -59,19 +63,21 @@ PAL = {
 N = {
     "judelow": dict(case1="Noite Clara", case2="Constelacao", special="Lua Minguante", w1="Ceu Estrelado", w2="Chuva de Meteoros",
                     icons="Icones Cometa", frame="Moldura Constelacao", s1=("Estrela Cadente", "star"), s2=("Lua Sorridente", "moon"),
-                    s3=("Cometa", "comet"), theme="Tema Meia-noite", fx="Estrelas Cadentes", special_model="slim", icon_shape="circle"),
+                    s3=("Cometa", "comet"), extra=[("Lua Mini", "mini", "photos:15"), ("Cometa Pro", "pro", "messages:40")], theme="Tema Meia-noite", fx="Estrelas Cadentes", special_model="slim", icon_shape="circle"),
     "wemmbu":    dict(case1="Brasa", case2="Ferreiro", special="Forja Dourada", w1="Forja Acesa", w2="Cinzas e Brasas",
                     icons="Icones Brasa", frame="Moldura Chama", s1=("Chama", "flame"), s2=("Bigorna", "anvil"),
-                    s3=("Pepita de Ouro", "nugget"), theme="Tema Forja", fx="Brasas Subindo", special_model="rugged", icon_shape="diamond"),
+                    s3=("Pepita de Ouro", "nugget"), extra=[("Tijolo de Forja", "retro", "photos:15"), ("Maxi Brasa", "maxi", "messages:40")], theme="Tema Forja", fx="Brasas Subindo", special_model="rugged", icon_shape="diamond"),
     "sharpness": dict(case1="Aco", case2="Cristal", special="Lamina", w1="Cristais", w2="Fio da Lamina",
                     icons="Icones Facetados", frame="Moldura Facetada", s1=("Cristal", "crystal"), s2=("Lamina", "blade"),
-                    s3=("Brilho", "sparkle"), theme="Tema Aco", fx="Brilho de Lamina", special_model="blade", icon_shape="diamond"),
+                    s3=("Brilho", "sparkle"), extra=[("Mini Lamina", "mini", "photos:15"), ("Cristal Pro", "pro", "messages:40")], theme="Tema Aco", fx="Brilho de Lamina", special_model="blade", icon_shape="diamond"),
 }
 for c, p in PAL.items():
     n = N[c]; cols = [p["c1"], p["c2"], p["c3"]]
     add(f"{c}_case_1", "case", c, "Capa " + n["case1"], cols, p["mot"])
     add(f"{c}_case_2", "case", c, "Capa " + n["case2"], [p["c2"], p["c1"], p["c3"]], p["mot"], "standard", "photos:10")
     add(f"{c}_case_special", "case", c, "Capa " + n["special"], [p["c1"], p["c3"], p["c2"]], p["mot"] + "+", n["special_model"], "photos:30")
+    for k, (xn, xm, xu) in enumerate(n["extra"], 1):
+        add(f"{c}_model_{k}", "case", c, "Modelo " + xn, [p["c1"] if k == 1 else p["c2"], p["c3"], p["c2"] if k == 1 else p["c1"]], p["mot"] + "+", xm, xu)
     add(f"{c}_wall_1", "wallpaper", c, n["w1"], cols, p["mot"])
     add(f"{c}_wall_2", "wallpaper", c, n["w2"], [p["c1"], p["c3"], p["c2"]], p["mot"] + "+", unlock="messages:20")
     add(f"{c}_icons", "icons", c, n["icons"], cols, n["icon_shape"], unlock="photos:5")

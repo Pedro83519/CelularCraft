@@ -3,7 +3,6 @@ package com.celularcraft.client;
 import com.celularcraft.CelularCraft;
 import com.celularcraft.Protocol;
 import com.google.gson.JsonObject;
-import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.GuiGraphics;
@@ -20,8 +19,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Video "camera do jogo": captura a imagem do mundo (sem HUD e sem o celular), reduz, envia como PNG pequeno e
- * mostra os quadros do outro jogador. So funciona em servidores com o CelularCraft e enquanto a camera estiver ligada.
+ * Video "camera do jogo" (modo Mundo): captura a imagem do mundo na SUA visao (sem HUD e sem o celular, sem trocar a camera),
+ * reduz, envia como PNG pequeno e mostra os quadros do outro jogador. No modo padrao (avatar) nada e capturado. So funciona em servidores com o CelularCraft e enquanto a camera estiver ligada.
  */
 public final class PhoneVideo {
 	private PhoneVideo() {}
@@ -35,8 +34,6 @@ public final class PhoneVideo {
 	private static long lastFrameMs, lastCapture;
 	private static volatile boolean pending;
 	private static boolean failed;
-	/** Camera do jogo antes de eu trocar para a frontal (selfie); null = nao troquei. */
-	private static CameraType savedCamera;
 
 	/** Codifica os quadros fora da thread de renderizacao (uma thread so, mantem a ordem). */
 	private static final ExecutorService ENCODER = Executors.newSingleThreadExecutor(r -> {
@@ -66,40 +63,21 @@ public final class PhoneVideo {
 		return failed;
 	}
 
-	/** Minha camera esta ligada em uma videochamada ativa (e o servidor aceita quadros)? */
+	/**
+	 * Estou ENVIANDO quadros do mundo (modo "Mundo")? No modo padrao (avatar) nenhuma imagem e enviada: quem assiste desenha o
+	 * meu personagem de frente ({@link PhoneAvatar}) e eu continuo em primeira pessoa, sem trocar a camera do jogo.
+	 */
 	public static boolean streaming() {
 		JsonObject c = ClientState.call();
 		return c != null && c.get("video").getAsBoolean() && "active".equals(c.get("s").getAsString())
-			&& c.get("cam").getAsBoolean() && !failed && ServerSupport.status() == ServerSupport.Status.SUPPORTED
+			&& c.get("cam").getAsBoolean() && !ClientConfig.selfieCam && !failed && ServerSupport.status() == ServerSupport.Status.SUPPORTED
 			&& ServerSupport.hasFeature(Protocol.F_VIDEO);
-	}
-
-	/**
-	 * "Webcam" dentro do jogo: com a camera ligada e o modo selfie, a visao do jogo vira a camera frontal do Minecraft
-	 * (THIRD_PERSON_FRONT), que mostra o seu personagem de frente; e essa imagem que segue para o outro jogador.
-	 * Ao desligar a camera, mudar para o modo mundo, encerrar a chamada ou sair do servidor a visao anterior volta.
-	 */
-	private static void applyCameraMode(Minecraft mc, boolean wantSelfie) {
-		try {
-			if (wantSelfie && savedCamera == null) {
-				savedCamera = mc.options.getCameraType();
-				if (savedCamera != CameraType.THIRD_PERSON_FRONT) mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
-			} else if (!wantSelfie && savedCamera != null) {
-				// so restaura se o jogador nao mudou a visao por conta propria (F5) durante a chamada
-				if (mc.options.getCameraType() == CameraType.THIRD_PERSON_FRONT) mc.options.setCameraType(savedCamera);
-				savedCamera = null;
-			}
-		} catch (Throwable t) {
-			CelularCraft.LOGGER.warn("Nao foi possivel trocar a camera do jogo para o modo selfie", t);
-			savedCamera = null;
-		}
 	}
 
 	/** Chamado todo quadro, no inicio da renderizacao do HUD (o mundo ja esta desenhado, a interface ainda nao). */
 	public static void tick(Minecraft mc) {
 		JsonObject c = ClientState.call();
 		boolean activeVideo = c != null && c.get("video").getAsBoolean() && "active".equals(c.get("s").getAsString());
-		applyCameraMode(mc, activeVideo && ClientConfig.selfieCam && streaming());
 		if (!activeVideo) {
 			clear();
 			failed = false;
@@ -184,10 +162,6 @@ public final class PhoneVideo {
 	}
 
 	public static void reset() {
-		try {
-			applyCameraMode(Minecraft.getInstance(), false);
-		} catch (Throwable ignored) {
-		}
 		clear();
 		pending = false;
 		failed = false;

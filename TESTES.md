@@ -1,11 +1,11 @@
-# Testes - CelularCraft 3.3.0
+# Testes - CelularCraft 3.3.0 (rev5)
 
 Tres categorias, que NAO se misturam:
 
 | Categoria | O que e | Situacao nesta versao |
 |---|---|---|
 | **Build real (Gradle)** | `./gradlew build` do mod e de `paper-plugin/` | **NAO executado** (sem acesso aos repositorios). So o seu GitHub Actions confirma. |
-| **Testes com stubs** | `tools/harness/run.sh`: codigo real de `common/`, `FabricHost`, `ServerProtocol` e de parte do cliente contra substitutos minimos; `tools/harness/paper-check.sh` | **485 verificacoes, 0 falhas** (tabela abaixo) + **16 do guarda de separacao** (`separation-test.sh`). Prova a LOGICA, nao o jogo, nem o Fabric/Paper reais. |
+| **Testes com stubs** | `tools/harness/run.sh`: codigo real de `common/`, `FabricHost`, `ServerProtocol` e de parte do cliente contra substitutos minimos; `tools/harness/paper-check.sh` | **409 verificacoes, 0 falhas** (tabela abaixo) + **16 do guarda de separacao** (`separation-test.sh`). Prova a LOGICA, nao o jogo, nem o Fabric/Paper reais. |
 | **Testes reais no Minecraft/Paper/SVC** | Cliente + servidor + Simple Voice Chat de verdade | **Nenhum foi executado.** Tudo marcado NAO TESTADO precisa ser conferido por voce. |
 
 **Compilacao:** nem o mod nem o plugin foram compilados aqui; **por isso nao ha .jar**. Alem dos stubs foram feitas: checagem de sintaxe de todos os fontes (`javac` so com parse),
@@ -17,16 +17,17 @@ Nada disso verifica as assinaturas REAIS do Minecraft, Fabric ou Paper: se um st
 |---|---|
 | Servidor (`PhoneManager` sobre `FabricHost`/`ServerProtocol`: mensagens, grupos, chamadas, audio, video, persistencia, handshake tardio) | 67 |
 | Cliente (`ServerSupport`, `LocalPhone`, ajustes por servidor, HELLO/WELCOME/INCOMPAT) | 47 |
-| Cosmeticos e identidade (catalogo, assinaturas, limites, multiplayer simulado, offline-mode simulado) | 90 |
+| Multiplayer/identidade (`CosHarness`: 2 jogadores + 1 sem mod, reconexao, offline-mode simulado, 20 payloads invalidos, flood, **"particulas removidas"**: sem `cos`/`catd` no estado, nenhuma particula enviada, classes antigas ausentes) | 16 |
 | 3.1 fotos/perfil/mao (servidor) | 56 |
 | 3.1 cliente (galeria, geometria, perfil local) | 34 |
-| 3.2 colecoes de criadores e pacotes (`CreatorHarness`) | 38 |
-| 3.2 protocolo (`ProtoHarness`: handshake, versoes, fragmentacao, limites, reconexao, **F_VOICE so com a voz operante**) | 49 |
-| 3.2 rev3: **entrypoint Fabric** (`CelularCraft.java` REAL sobre stubs do Fabric: payload C2S/S2C, receptor, SERVER_STARTED/STOPPING, tique, JOIN/DISCONNECT, handshake, jogador sem mod, voz) | 13 |
-| **3.3.0** (`LookHarness`): catalogo de looks (50, 4 colecoes, rotulos fan-made, texturas 256x256), protocolo/servidor da capa no HELD, `LookState` (desbloqueio, persistencia, corrupcao), `PhoneSession`, migracao de fotos por jogador, fonte/`Pix`/`ScreenFace` (todas as paginas, efeitos), `ScreenAnim`, `PhoneMesh` (4 modelos, UV, tamanho), `OffHandPose` (5 direcoes, mao-celular < 12 cm, tela voltada aos olhos, agachar) | 91 |
-| **Total** | **485 ok, 0 falhas** (67+47+90+56+34+38+49+13+91) |
+| 3.2 protocolo (`ProtoHarness`) | 49 |
+| 3.2 rev3: entrypoint Fabric (`CelularCraft.java` real sobre stubs do Fabric) | 13 |
+| 3.3.0 (`LookHarness`): catalogo de looks (60, 8 modelos, 26 texturas 256x256, rotulos fan-made), protocolo/servidor da capa no HELD, `LookState`, `PhoneSession`, fonte/`Pix`/`ScreenFace`, `ScreenAnim`, `PhoneMesh` (8 modelos: tamanhos, proporcao, vidro dentro do chanfro, antena do RETRO, 3 lentes do PRO), `OffHandPose` (mao nao atravessa o celular, inclusive paralamas) | 92 |
+| 3.3.0 rev5 (`ImageHarness`): leitura de PNG/JPG/GIF/BMP, transparencia, limites (16 MB, 8192 px, vazio, truncado, texto .png), `fit`/`cover`/circulo, PNG de ida e volta, gravar/reler/remover `profile.png` e `wallpaper.png`, arquivo salvo corrompido, tela 3D com papel de parede/foto | 35 |
+| **Total** | **409 ok, 0 falhas** (67+47+16+56+34+49+13+92+35) |
 
-Observacao: o bloco de cosmeticos inclui 3 verificacoes que dependem do `openssl` (sem ele, SKIP e o total cai para 391). A numeracao antiga (282 x 192) era uma contagem parcial: 192 = 63+41+88 (sem os blocos da 3.1) e 282 = 192+56+34; a partir daqui vale a tabela acima, gerada pelo proprio harness.
+**rev4:** as colecoes de particulas foram REMOVIDAS (os testes delas - `CreatorHarness`, partes de `CosHarness`/`LookHarness` - sairam junto; por isso o total caiu de 485 para 374). Nao ha mais teste de `openssl`.
+Nao existe teste automatico para: Enter no chat, captura de foto, modo avatar da videochamada, a janela de arquivos (`FilePicker`/tinyfd), arrastar e soltar (`onFilesDrop`) e o desenho da foto/papel de parede na GUI (tudo isso depende de classes reais do Minecraft).
 
 **Mudancas da rev3 (falha do Actions #18: classes/recursos duplicados):**
 - **Causa**: restos da 3.1 em `src/main/` ao lado do `common/` (ZIP extraido por cima do repositorio antigo). Reproduzido aqui sobre um clone do seu repositorio: javac acusa exatamente as 8 classes duplicadas e o `catalog.json` duplicado. Ver `MIGRACAO-3.2.md`.
@@ -51,8 +52,6 @@ Legenda: **STUBS** = verificado nos testes com stubs; **NAO TESTADO** = so o jog
 | Jogador sem o mod: nada entregue nem tentado | STUBS |
 | Desconexao e reconexao: novo handshake, historico de volta, quadros de quem saiu ignorados | STUBS |
 | Cliente: CONNECTING→SUPPORTED/UNSUPPORTED/INCOMPATIBLE/FAILED, WELCOME tardio, retentativas | STUBS |
-| Colecoes de criadores: rotulo Fan-made, nunca "Oficial"; formas distintas por posicao; custo de particulas; alternancia `particle`/`particle2`; ids forjados recusados; digest do catalogo | STUBS |
-| Pacotes: forma invalida, particula desconhecida, nome "oficial" sem assinatura, pacote malformado/enorme | STUBS |
 | Separacao common/Fabric/Paper (duplicatas, obsoletos, plataforma em `common/`) | Gradle REAL (so a tarefa do guarda) + bash; 16 verificacoes |
 | Plugin Paper: tipos coerentes com os stubs do Bukkit (`paper-check.sh`; achou e corrigiu o conflito de nome `Player` x `Host.Player`) | STUBS (NAO e a API real do Paper) |
 | **Compilacao real do mod e do plugin** (Fabric API 0.141.7, MC 1.21.11, paper-api 1.21.11) | **NAO TESTADO** |
@@ -61,7 +60,6 @@ Legenda: **STUBS** = verificado nos testes com stubs; **NAO TESTADO** = so o jog
 | **Dois jogadores com o mod + um sem o mod** num Paper real | **NAO TESTADO** (a logica: STUBS) |
 | **Chamadas com Simple Voice Chat real** (Fabric cliente + Paper + API 2.5.0), audio, `softdepend` | **NAO TESTADO** (so um substituto da API) |
 | **Fotos, perfil, privacidade** pela rede real | **NAO TESTADO** (a logica: STUBS) |
-| **Cosmeticos sincronizados** vistos por clientes reais; particulas das formas (aparencia) e `Registry.PARTICLE_TYPE`/`spawnParticle` do Paper | **NAO TESTADO** |
 | Servidor sem plugin: o cliente cai no modo local sem erro/desconexao | STUBS (a maquina de estados); NAO TESTADO no jogo |
 | Velocity/BungeeCord | **NAO TESTADO** |
 | Icones novos (18 PNG 16x16) | conferidos visualmente na geracao; NAO vistos no jogo |
@@ -69,11 +67,11 @@ Legenda: **STUBS** = verificado nos testes com stubs; **NAO TESTADO** = so o jog
 ### Roteiro manual da 3.2.0
 1. Actions: os dois jobs (mod e plugin) verdes; baixe os artifacts `celularcraft-mod-jar` e `celularcraft-plugin-jar`. Se falhar, mande o log.
 2. Paper 1.21.11 com o plugin: `/celularcraft status` (sem erros no log). Cliente 1 e 2 com o mod: veem o celular um do outro, trocam mensagens, criam grupo, enviam foto, localizacao e perfil; `/celularcraft status` mostra 2 com o mod.
-3. Cliente vanilla no mesmo servidor entra normalmente e nao recebe nada do mod (so particulas e avisos na barra).
+3. Cliente vanilla no mesmo servidor entra normalmente e nao recebe nada do mod (so avisos na barra).
 4. Com Simple Voice Chat nos dois clientes e no servidor: ligar de um para o outro, ouvir o audio, desligar; sem SVC: o celular explica que nao ha chamadas.
-5. Cosmeticos: equipe um item de cada colecao Fan-made; o outro cliente e o vanilla veem as particulas; reconecte e confira.
+5. Capas/modelos: Celular > Cosmeticos: escolha um modelo; o outro cliente (com mod) deve ve-lo na sua mao; reconecte e confira.
 6. Servidor Paper SEM o plugin: o cliente com o mod entra, mostra "Sem CelularCraft no servidor: modo local"; Camera/Galeria/Perfil funcionam; recursos de servidor mostram aviso.
-7. Reinicie o servidor e reconecte: mensagens e cosmeticos persistem.
+7. Reinicie o servidor e reconecte: mensagens e capas persistem.
 
 ## E - 3.1.0: celular na mao, Camera, Galeria, Perfil, Compartilhar
 Contagem: servidor 3.1 = 56 verificacoes (`PhotoHarness`), cliente 3.1 = 34 (`ClientHarness31`) - ja incluidas no total da tabela acima.
@@ -107,37 +105,26 @@ Contagem: servidor 3.1 = 56 verificacoes (`PhotoHarness`), cliente 3.1 = 34 (`Cl
 5. Cliente SEM o mod num servidor comum: celular 3D so para voce, Camera/Galeria funcionam, Compartilhar mostra o aviso, `/msg` continua.
 6. Janela pequena e GUI scale alta/baixa: a tela inicial e as paginas cabem?
 
-## D - Cosmeticos e identidade (3.0.0)
+## G - rev4: capas/modelos, Enter, foto, videochamada
 | Item | Estado |
 |---|---|
-| Catalogo embutido (3.0): 6 colecoes x 5 itens, 30 icones; a 3.2 acrescenta 3 colecoes Fan-made x 6 itens (total 9 colecoes/48 itens); nenhuma embutida "Oficial" | STUBS |
-| Os 30 itens: equipar (posicao certa), emitir o numero esperado de particulas perto do jogador, remover | STUBS (um a um) |
-| As 6 posicoes juntas = 32 particulas/passo (3.2; eram 5 posicoes e 26); "Tirar tudo" | STUBS |
-| Cores: itens `dust` enviam `DustParticleOptions` com a cor/tamanho do item; outras particulas nao sao tingidas; cor/tamanho de pacote e valores invalidos | STUBS |
-| Pacotes: Oficial so com assinatura Ed25519 valida de criador na lista de confianca; texto `authorization/official/signer` sem assinatura = Personalizado; assinatura de outro, adulterada, lixo, lista ausente/ilegivel = Personalizado | STUBS |
-| Fluxo de assinatura documentado com `openssl` (gerar chave, assinar, verificar; alterar 1 byte derruba o selo) | STUBS (3 verificacoes, requer openssl) |
-| Pacote malformado/enorme/com >200 itens nao quebra o catalogo | STUBS |
-| Limites: 30 jogadores x 26 (teto global 300, rodizio justo), teto por jogador, 0 desliga, `stepTicks`, `cosmetics.json` com valores fora da faixa/ilegivel, jogador morto | STUBS |
-| Multiplayer simulado (2 jogadores + 1 sem o mod): B ve o que A equipou na hora, sem pacotes para quem nao tem o mod, reconexao e reinicio do servidor mantem cosmeticos, saida marca offline | STUBS |
-| Offline-mode simulado (UUID v3 derivado do nome): equipar, mensagens, reconectar com o mesmo nome mantem, nome novo = identidade nova | STUBS |
-| Validacao: 20 payloads invalidos (ids nulos/numeros/objetos/gigantes, JSON quebrado, posicao forjada) sem excecao e sem equipar nada; flood limitado a 30/s | STUBS |
-| Nenhuma referencia a servicos de autenticacao da Mojang/Microsoft no codigo-fonte | STUBS (busca textual por padroes conhecidos; nao prova ausencia em dependencias) |
-| Geometria: pontos finitos e proximos, asas atras e simetricas em 12 rotacoes, halo acima da cabeca, rastro nos pes | STUBS |
-| **Jogadores SEM o mod verem as particulas** | **NAO TESTADO** (o servidor as envia como particulas comuns; so um cliente vanilla de verdade confirma) |
-| **Aparencia das particulas** (asas parecem asas? halo? cor do `dust`?) e se as particulas respeitam a opcao "Particulas" do cliente | **NAO TESTADO** |
-| **Desempenho real** (TPS/banda com varios jogadores) | **NAO TESTADO** (so os tetos foram verificados) |
-| **Servidor offline-mode de verdade** (so o comportamento de UUIDs foi simulado) | **NAO TESTADO** |
-| App Cosmeticos na tela (botoes, rolagem, selo), grade 3x3 da tela inicial, icones | **NAO TESTADO** |
-| Cliente com pacote que o servidor nao tem (e o contrario) | NAO TESTADO (comportamento previsto: servidor recusa id desconhecido) |
+| Catalogo de looks (60), 8 modelos 3D, tamanhos/proporcoes, `look` validado no servidor e repassado no HELD | STUBS (logica e geometria) |
+| Modelos MINI/MAXI/RETRO/PRO e capas: como aparecem no jogo (cores, UV, antena, lentes), na sua mao e na mao de outros | **NAO TESTADO** |
+| Enter envia a mensagem na pagina de conversa (`PhoneScreen.keyPressed(KeyEvent)`) | **NAO TESTADO** (so checagem de simbolos) |
+| Foto: causa da falha relatada NAO identificada; ha endurecimento (espera por quadros OU 5 ticks) e logs `Foto: ...` no `latest.log` | **NAO TESTADO** |
+| Videochamada modo Avatar: quem mostra a camera fica em 1a pessoa; quem ve renderiza o personagem (entidade real ou `RemotePlayer` com skin da tab list) com bracos levantados + celular 2D | **NAO TESTADO** (posicao do celular 2D, skin do `RemotePlayer` e o Mixin do braco na GUI nao calibrados) |
+| Videochamada modo Mundo (quadros da tela do jogo) | NAO TESTADO no jogo (encaminhamento de quadros: STUBS) |
 
-## Roteiro de conferencia manual no jogo (para voce executar)
-1. Build verde no GitHub Actions; abra o jogo com o `.jar`.
-2. Mundo unico: celular > Cosmeticos: equipe os 30 itens um a um, confira o efeito, remova, "Tirar tudo", "Efeitos: nao".
-3. Servidor com o mod + 2 clientes: um equipa Asas Neon; o outro precisa ver as particulas e o cosmetico em Contatos. Reconecte e confira.
-4. Um cliente vanilla (sem o mod) no mesmo servidor: ele ve as particulas?
-5. `online-mode=false` no `server.properties`: repita o passo 3.
-6. Pacote: coloque `exemplos/pacote-exemplo` em `config/celularcraft/packs/` (servidor e cliente): deve aparecer "Personalizado". Assine conforme `docs/PACOTES.md` e liste o criador em `trusted-creators.json`: deve aparecer "Oficial".
-7. Varios jogadores com tudo equipado: observe TPS e ajuste `cosmetics.json`.
+| rev5: janela "Abrir arquivo" do sistema (tinyfd por reflexao) e arrastar-e-soltar de imagem em Perfil/Aparencia | **NAO TESTADO** |
+| rev5: foto de perfil redonda e papel de parede desenhados na GUI e na tela 3D | STUBS (a imagem em pixels); NAO TESTADO como aparece no jogo |
+
+### Roteiro manual da rev4
+1. Build verde no Actions (assinaturas novas: `KeyEvent`, `InventoryScreen.renderEntityInInventoryFollowsMouse`, `RemotePlayer`, `Screenshot`). Mande o log se falhar.
+2. Celular > Cosmeticos: teste os 8 modelos (use "Liberar todos"); com 2 clientes, o outro deve ver o modelo na sua mao.
+3. Conversa: digite e aperte Enter (e KP Enter).
+4. Foto: tecla O, depois N; se falhar, envie as linhas `Foto:` do `latest.log`.
+5. rev5: Perfil > "Escolher" (ou toque no avatar) e Aparencia > "Minha foto...": escolha uma imagem na janela; se a janela nao abrir (Linux sem zenity/kdialog), arraste a imagem para o jogo com a pagina aberta. Teste PNG, JPG, imagem enorme e um arquivo que nao e imagem.
+6. Videochamada entre 2 jogadores (plugin + Simple Voice Chat): quem liga continua em 1a pessoa; o outro ve o avatar segurando o celular. Alternar "Avatar"/"Mundo" no botao.
 
 ## A - Singleplayer (servidor integrado, tem o mod)
 | Item | Estado |
@@ -183,7 +170,7 @@ Contagem: servidor 3.1 = 56 verificacoes (`PhotoHarness`), cliente 3.1 = 34 (`Cl
 
 
 ## 3.3.0 - o que foi executado de fato nesta entrega
-- `bash tools/harness/run.sh` -> `RESULTADO: 485 ok, 0 falhas` (stubs; logica pura e geometria; NAO o jogo).
+- `bash tools/harness/run.sh` -> `RESULTADO: 409 ok, 0 falhas` (stubs; logica pura e geometria; NAO o jogo).
 - `bash tools/harness/flow-check.sh` -> OK (erros de lambda/fluxo; nao verifica simbolos do Minecraft).
 - `bash tools/check-separation.sh`, `bash tools/harness/separation-test.sh` (16 ok), `bash tools/harness/paper-check.sh` (contra stubs do Bukkit).
 - Varredura javac de TODOS os fontes do cliente/mod: so restam "simbolo nao encontrado" de classes do Minecraft/Fabric/SLF4J (esperado sem as dependencias); nenhum simbolo proprio do projeto faltando.

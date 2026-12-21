@@ -38,7 +38,6 @@ public final class PhoneData {
 		public boolean notif = true;
 		public boolean ring = true;
 		public boolean dnd = false;
-		public boolean fx = true;   // mostrar os efeitos dos meus cosmeticos para os outros
 		/** Quem pode me enviar fotos: 0 = todos, 1 = so quem ja me escreveu (padrao), 2 = ninguem. */
 		public int photos = 1;
 		public String bio = "";     // frase do perfil (ate 40 caracteres, saneada no servidor)
@@ -62,7 +61,5 @@ public final class PhoneData {
 		public Map<String, Settings> settings = new HashMap<>();
 		public Map<String, List<CallLog>> history = new HashMap<>();
 		public List<String> gifted = new ArrayList<>();
-		/** Cosmeticos equipados: uuid -> (posicao -> id do item). Pode ser null em mundos antigos. */
-		public Map<String, Map<String, String>> equipped = new HashMap<>();
 	}
 }

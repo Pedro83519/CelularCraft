@@ -81,7 +81,7 @@ public final class OffHandPose {
 	}
 
 	/** Meia-largura da caixa do braco em 1a pessoa (HeldPhoneRenderer usa o mesmo valor) e meia espessura maxima do celular. */
-	public static final double ARM_HALF = 0.055, PHONE_HALF_THICK = 0.0125;
+	public static final double ARM_HALF = 0.055, PHONE_HALF_THICK = 0.0225;
 
 	private static double[] comb(double[] f, double[] r, double[] u, double a, double b, double c) {
 		return new double[]{f[0] * a + r[0] * b + u[0] * c, f[1] * a + r[1] * b + u[1] * c, f[2] * a + r[2] * b + u[2] * c};

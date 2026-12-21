@@ -17,3 +17,12 @@ src/main/resources/data/celularcraft/cosmetics/catalog.json      # agora em comm
 src/main/java/com/celularcraft/PhonePayloads.java                # substituido por CelularPayload + common/Protocol (canal unico celularcraft:main)
 src/main/java/com/celularcraft/cosmetics/Fx.java                 # substituido por common/cosmetics/FxEngine (+ Shapes)
 tools/harness/stubs/com/celularcraft/voice/Voice.java            # stub antigo: o harness agora compila a Voice real de common/
+# --- 3.3.0 rev4: motor de particulas dos cosmeticos REMOVIDO (substituido pelas capas/modelos 3D do celular em common/looks)
+common/src/main/java/com/celularcraft/cosmetics/Catalog.java    # removido: cosmeticos agora sao capas/modelos 3D (PhoneLooks)
+common/src/main/java/com/celularcraft/cosmetics/FxEngine.java    # removido: sem particulas
+common/src/main/java/com/celularcraft/cosmetics/Limits.java      # removido
+common/src/main/java/com/celularcraft/cosmetics/Shapes.java      # removido
+common/src/main/java/com/celularcraft/cosmetics/Slot.java        # removido
+common/src/main/resources/data/celularcraft/cosmetics/catalog.json  # removido
+src/client/java/com/celularcraft/client/LocalFx.java             # removido: sem particulas locais
+exemplos/pacote-exemplo/pack.json  # removido: pacotes de particulas nao existem mais

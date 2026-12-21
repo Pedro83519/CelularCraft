@@ -9,9 +9,9 @@ softdepend: [voicechat]
 commands:
   celularcraft:
     description: Administracao do CelularCraft
-    usage: /<command> <status|reload>
+    usage: /<command> status
     permission: celularcraft.admin
 permissions:
   celularcraft.admin:
-    description: Usar /celularcraft status e reload
+    description: Usar /celularcraft status
     default: op

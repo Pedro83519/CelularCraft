@@ -1,7 +1,5 @@
 package com.celularcraft;
 
-import com.celularcraft.cosmetics.Catalog;
-import com.celularcraft.cosmetics.Limits;
 import com.celularcraft.voice.Voice;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
@@ -39,8 +37,6 @@ public class CelularCraft implements ModInitializer {
 				default -> LOGGER.info(m);
 			}
 		});
-		Limits.load(cfg.resolve("cosmetics.json"));
-		Catalog.set(Catalog.load(cfg.resolve("packs"), cfg.resolve("trusted-creators.json")));
 		PayloadTypeRegistry.playC2S().register(CelularPayload.TYPE, CelularPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(CelularPayload.TYPE, CelularPayload.CODEC);
 

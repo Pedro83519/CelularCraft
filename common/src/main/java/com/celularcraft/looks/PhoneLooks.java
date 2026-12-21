@@ -55,7 +55,7 @@ public final class PhoneLooks {
 	}
 
 	/** Formato do corpo do celular 3D (so as capas definem o modelo). */
-	public enum Model { STANDARD, SLIM, RUGGED, BLADE;
+	public enum Model { STANDARD, SLIM, RUGGED, BLADE, MINI, MAXI, RETRO, PRO;
 
 		public static Model of(String k) {
 			if (k != null) for (Model m : values()) if (m.name().equalsIgnoreCase(k)) return m;

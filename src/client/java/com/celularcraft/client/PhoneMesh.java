@@ -21,7 +21,12 @@ public final class PhoneMesh {
 	static final int[] FRONT = {0, 0, 104, 186}, BACK = {104, 0, 208, 186}, SIDE = {208, 0, 232, 24}, TOP = {232, 0, 256, 24},
 		BOTTOM = {208, 24, 256, 48}, LENS = {208, 48, 232, 72}, PLATE = {232, 48, 256, 72}, BUTTON = {208, 72, 232, 96}, FLASH = {232, 72, 256, 96};
 
-	public record Dim(double hx, double hy, double hz, double chamfer, boolean bumpers) {}
+	/** plate = meia-largura do modulo de cameras; antenna = antena curta no topo (modelo retro); lenses = numero de lentes (2 ou 3). */
+	public record Dim(double hx, double hy, double hz, double chamfer, boolean bumpers, double plate, boolean antenna, int lenses) {
+		public Dim(double hx, double hy, double hz, double chamfer, boolean bumpers) {
+			this(hx, hy, hz, chamfer, bumpers, 0.024, false, 2);
+		}
+	}
 
 	public record Built(List<double[][]> body, double[][] screen) {}
 
@@ -30,6 +35,10 @@ public final class PhoneMesh {
 			case SLIM -> new Dim(0.077, 0.140, 0.0062, 0, false);
 			case RUGGED -> new Dim(0.088, 0.153, 0.0125, 0, true);
 			case BLADE -> new Dim(0.080, 0.143, 0.0085, 0.020, false);
+			case MINI -> new Dim(0.064, 0.1145, 0.0075, 0.012, false, 0.019, false, 2);         // compacto, cantos suaves
+			case MAXI -> new Dim(0.090, 0.161, 0.0085, 0, false, 0.027, false, 2);              // tela grande
+			case RETRO -> new Dim(0.082, 0.150, 0.0180, 0, true, 0.020, true, 2);               // "tijolao" grosso com antena
+			case PRO -> new Dim(0.080, 0.143, 0.0095, 0.015, false, 0.034, false, 3);           // modulo grande com 3 lentes
 			default -> new Dim(0.080, 0.143, 0.0085, 0, false);
 		};
 	}
@@ -112,13 +121,19 @@ public final class PhoneMesh {
 			wall(b, -hx, -hy + c, -hx + c, -hy, hz, SIDE, 0.7);
 		}
 		// modulo de cameras traseiras (canto superior esquerdo visto por tras = +X)
-		double plateH = model == Model.RUGGED ? 0.0065 : 0.0045;
-		double pcx = hx - 0.040, pcy = hy - 0.040, ph = 0.024;
+		double plateH = model == Model.RUGGED || model == Model.RETRO ? 0.0065 : model == Model.PRO ? 0.0060 : 0.0045;
+		double ph = d.plate, pcx = hx - ph - 0.016, pcy = hy - ph - 0.016;
 		aabb(b, pcx - ph, pcx + ph, pcy - ph, pcy + ph, -hz - plateH, -hz, PLATE, 1.0);
-		double lens = 0.0085, lz = -hz - plateH - 0.0025;
-		aabb(b, pcx - 0.011 - lens, pcx - 0.011 + lens, pcy + 0.011 - lens, pcy + 0.011 + lens, lz, -hz - plateH, LENS, 1.0);
-		aabb(b, pcx + 0.011 - lens, pcx + 0.011 + lens, pcy - 0.011 - lens, pcy - 0.011 + lens, lz, -hz - plateH, LENS, 1.0);
-		aabb(b, pcx + 0.011 - 0.0035, pcx + 0.011 + 0.0035, pcy + 0.011 - 0.0035, pcy + 0.011 + 0.0035, -hz - plateH - 0.001, -hz - plateH, FLASH, 1.0);
+		double lens = ph * 0.355, off = ph * 0.46, lz = -hz - plateH - 0.0025;
+		aabb(b, pcx - off - lens, pcx - off + lens, pcy + off - lens, pcy + off + lens, lz, -hz - plateH, LENS, 1.0);
+		aabb(b, pcx + off - lens, pcx + off + lens, pcy - off - lens, pcy - off + lens, lz, -hz - plateH, LENS, 1.0);
+		if (d.lenses >= 3) aabb(b, pcx - off - lens, pcx - off + lens, pcy - off - lens, pcy - off + lens, lz, -hz - plateH, LENS, 1.0);
+		double fl = ph * 0.15;
+		aabb(b, pcx + off - fl, pcx + off + fl, pcy + off - fl, pcy + off + fl, -hz - plateH - 0.001, -hz - plateH, FLASH, 1.0);
+		if (d.antenna) {   // antena curta no canto superior (lado oposto aos botoes)
+			aabb(b, -hx + 0.012, -hx + 0.026, hy, hy + 0.032, -0.006, 0.006, SIDE, 0.85);
+			aabb(b, -hx + 0.010, -hx + 0.028, hy + 0.032, hy + 0.040, -0.0075, 0.0075, BUTTON, 0.95);
+		}
 		// botoes laterais (direita): liga/desliga e volume
 		double bz = Math.min(0.0035, hz * 0.8);
 		aabb(b, hx, hx + 0.003, 0.020, 0.062, -bz, bz, BUTTON, 1.0);

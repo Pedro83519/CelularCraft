@@ -65,9 +65,9 @@ rc=0; run_bash "$C" || rc=$?; check "... e no script bash" "$([ "$rc" -eq 1 ] &&
 
 # 4) duplicata em src/client e de recurso em src/main/resources
 D="$WORK/d"; mk "$D"
-mkdir -p "$D/src/client/java/com/celularcraft" "$D/src/main/resources/data/celularcraft/cosmetics"
+mkdir -p "$D/src/client/java/com/celularcraft" "$D/src/main/resources/data/celularcraft/looks"
 cp "$ROOT/common/src/main/java/com/celularcraft/Log.java" "$D/src/client/java/com/celularcraft/Log.java"
-cp "$ROOT/common/src/main/resources/data/celularcraft/cosmetics/catalog.json" "$D/src/main/resources/data/celularcraft/cosmetics/catalog.json"
+cp "$ROOT/common/src/main/resources/data/celularcraft/looks/looks.json" "$D/src/main/resources/data/celularcraft/looks/looks.json"
 rc=0; run_mod "$D" || rc=$?
 check "copia em src/client e recurso duplicado: FALHA" "$([ "$rc" -ne 0 ] && grep -q 'src/client/java/com/celularcraft/Log.java' "$D/out.txt" && grep -q 'DUPLICADO (resources)' "$D/out.txt" && echo 0 || echo 1)"
 

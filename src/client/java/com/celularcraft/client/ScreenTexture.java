@@ -19,7 +19,7 @@ public final class ScreenTexture {
 	private NativeImage image;
 	private DynamicTexture texture;
 	private Identifier id;
-	private int seenState = Integer.MIN_VALUE, seenLooks = -1, seenSession = -1, seenMinute = -1;
+	private int seenState = Integer.MIN_VALUE, seenLooks = -1, seenSession = -1, seenMinute = -1, seenCustom = -1;
 	private long seenReceived = -1;
 	private boolean failed = false;
 
@@ -43,11 +43,13 @@ public final class ScreenTexture {
 		try {
 			long now = System.currentTimeMillis();
 			int minute = (int) (now / 60000L);
-			if (seenMinute != minute || seenLooks != Looks.version || seenSession != LiveSession.version || seenReceived != ClientState.receivedAt) {
+			if (seenMinute != minute || seenLooks != Looks.version || seenSession != LiveSession.version || seenReceived != ClientState.receivedAt
+				|| seenCustom != CustomImages.wallpaperVersion() * 31 + CustomImages.profileVersion()) {
 				seenMinute = minute;
 				seenLooks = Looks.version;
 				seenSession = LiveSession.version;
 				seenReceived = ClientState.receivedAt;
+				seenCustom = CustomImages.wallpaperVersion() * 31 + CustomImages.profileVersion();
 				anim.touch();
 			}
 			boolean fx = !standby && Looks.selected(com.celularcraft.looks.PhoneLooks.Cat.EFFECT) != null && "HOME".equals(LiveSession.current().page);

@@ -1,7 +1,6 @@
 package com.celularcraft.client;
 
 import com.celularcraft.CelularCraft;
-import com.celularcraft.cosmetics.Catalog;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
@@ -43,22 +42,6 @@ public final class Draw {
 		Identifier id = ICONS.computeIfAbsent(dark ? name + "_d" : name,
 			n -> CelularCraft.id("textures/gui/icon/" + n + ".png"));
 		g.blit(RenderPipelines.GUI_TEXTURED, id, x, y, 0, 0, size, size, 32, 32, 32, 32);
-	}
-
-	private static final Map<String, Identifier> COSMETICS = new HashMap<>();
-
-	/** Icone de um cosmetico: textura 16x16 do item embutido; itens de pacote ganham um quadrado colorido com a inicial. */
-	public static void cosmetic(GuiGraphics g, net.minecraft.client.gui.Font font, Catalog.Item it, int x, int y, int size) {
-		if (it.builtin) {
-			Identifier id = COSMETICS.computeIfAbsent(it.id, n -> CelularCraft.id("textures/gui/cosmetic/" + n + ".png"));
-			g.blit(RenderPipelines.GUI_TEXTURED, id, x, y, 0, 0, size, size, 16, 16, 16, 16);
-			return;
-		}
-		rrect(g, x, y, size, size, it.color);
-		if (size >= 14) {
-			String ini = it.name.isEmpty() ? "?" : it.name.substring(0, 1).toUpperCase();
-			g.drawString(font, ini, x + (size - font.width(ini)) / 2, y + (size - 8) / 2, 0xFFFFFFFF, false);
-		}
 	}
 
 	/** Fundo do icone de aplicativo conforme o look de icones: round (padrao), circle, diamond ou glass. */
@@ -113,9 +96,26 @@ public final class Draw {
 		}
 	}
 
+	private static boolean isMe(String uuid) {
+		var pl = Minecraft.getInstance().player;
+		return pl != null && uuid.equals(pl.getUUID().toString());
+	}
+
 	/** Avatar redondo: rosto da skin quando disponivel, senao inicial colorida. */
 	public static void avatar(GuiGraphics g, net.minecraft.client.gui.Font font, String uuid, String name, int cx, int cy, int r, int ring) {
 		circle(g, cx, cy, r, ring);
+		if (r >= 6 && uuid != null && !uuid.isEmpty() && CustomImages.hasProfile() && isMe(uuid)) {
+			int d = 2 * r - 2;
+			final int ver = CustomImages.profileVersion();
+			PixTextures.Tex tex = PixTextures.get("cpfp:" + ver, d, d, p -> {
+				Pix c = CustomImages.profileCircle(d);
+				if (c != null) System.arraycopy(c.px, 0, p.px, 0, d * d);
+			});
+			if (tex != null) {
+				PixTextures.draw(g, tex, cx - d / 2, cy - d / 2, d, d);
+				return;
+			}
+		}
 		int size = (int) (r * 1.38);
 		if (uuid != null && !uuid.isEmpty() && face(g, uuid, cx - size / 2, cy - size / 2, size)) return;
 		int col = AVATAR_COLORS[Math.abs(name.hashCode()) % AVATAR_COLORS.length];

@@ -28,37 +28,6 @@ public class LookHarness {
 		Path repo = Path.of(System.getProperty("repo"));
 		Path tmp = Files.createTempDirectory("cc33");
 
-		// ---------------------------------------------------------------- cosmeticos no modo local (FxEngine.emitPlayer, usado pelo LocalFx)
-		com.celularcraft.cosmetics.Catalog ccat = com.celularcraft.cosmetics.Catalog.get();
-		int itemsOk = 0, itemsAll = 0, creatorItems = 0;
-		boolean[] fin = {true, true};
-		for (com.celularcraft.cosmetics.Catalog.Item it : ccat.items()) {
-			itemsAll++;
-			boolean creator = ccat.collection(it.collection) != null && ccat.collection(it.collection).fanMade();
-			if (creator) creatorItems++;
-			int[] n = {0};
-			java.util.Map<String, String> eq = new java.util.LinkedHashMap<>();
-			eq.put(it.slot.key(), it.id);
-			int used = com.celularcraft.cosmetics.FxEngine.emitPlayer(eq, 100, 64, -50, 37f, 1.8, 40, item -> (x, y, z) -> {
-				n[0]++;
-				fin[0] &= !Double.isNaN(x + y + z) && !Double.isInfinite(x + y + z);
-				fin[1] &= Math.abs(x - 100) < 4 && Math.abs(y - 64) < 5 && Math.abs(z + 50) < 4;
-			}, 32, 300);
-			if (used == com.celularcraft.cosmetics.Shapes.cost(it.slot) && n[0] == used) itemsOk++;
-		}
-		check("cosmeticos locais: todos os " + itemsAll + " itens (" + creatorItems + " de criadores fan-made) geram exatamente o custo da posicao", itemsOk == itemsAll && creatorItems >= 18);
-		check("cosmeticos locais: pontos finitos e perto do jogador", fin[0] && fin[1]);
-		java.util.Map<String, String> lfxAll = new java.util.LinkedHashMap<>();
-		for (com.celularcraft.cosmetics.Slot sl : com.celularcraft.cosmetics.Slot.values()) {
-			for (com.celularcraft.cosmetics.Catalog.Item it : ccat.items(sl)) {
-				lfxAll.put(sl.key(), it.id);
-				break;
-			}
-		}
-		int usedAll = com.celularcraft.cosmetics.FxEngine.emitPlayer(lfxAll, 0, 0, 0, 0f, 1.8, 8, item -> (x, y, z) -> { }, 20, 300);
-		check("cosmeticos locais: respeita o teto por jogador (20) e conta os itens pulados", usedAll <= 20 && com.celularcraft.cosmetics.FxEngine.skippedLast > 0);
-		check("cosmeticos locais: id invalido/posicao errada nao gera nada", com.celularcraft.cosmetics.FxEngine.emitPlayer(java.util.Map.of("halo", "nao_existe", "wings", lfxAll.get("trail")), 0, 0, 0, 0f, 1.8, 8, item -> (x, y, z) -> { }, 32, 300) == 0);
-
 		// ---------------------------------------------------------------- catalogo
 		List<Look> all = PhoneLooks.all();
 		check("catalogo carrega (>= 40 looks)", all.size() >= 40);
@@ -316,6 +285,23 @@ public class LookHarness {
 		PhoneMesh.Dim ds = PhoneMesh.dim(Model.STANDARD);
 		check("tamanho: nao exagerado (largura < 0,2 bloco, altura < 0,35) e menor que o modelo antigo", ds.hx() * 2 < 0.2 && ds.hy() * 2 < 0.35 && ds.hx() < PhoneGeometry.HX && ds.hy() < PhoneGeometry.HY);
 		check("modelos diferentes tem medidas diferentes", PhoneMesh.dim(Model.RUGGED).hz() > ds.hz() && PhoneMesh.dim(Model.SLIM).hz() < ds.hz() && PhoneMesh.dim(Model.BLADE).chamfer() > 0);
+		PhoneMesh.Dim dMini = PhoneMesh.dim(Model.MINI), dMaxi = PhoneMesh.dim(Model.MAXI), dRetro = PhoneMesh.dim(Model.RETRO), dPro = PhoneMesh.dim(Model.PRO);
+		check("modelos novos: mini menor, maxi maior, retro mais grosso com antena, pro com 3 lentes",
+			dMini.hy() < ds.hy() && dMaxi.hy() > ds.hy() && dRetro.hz() > ds.hz() * 1.8 && dRetro.antenna() && dPro.lenses() == 3 && ds.lenses() == 2);
+		check("modelos novos: nenhum passa de 20% maior que o padrao em altura (nao fica gigante)", dMaxi.hy() <= ds.hy() * 1.2 && dRetro.hy() <= ds.hy() * 1.2);
+		double aspect = ds.hx() / ds.hy();
+		boolean aspects = true;
+		for (Model mm : Model.values()) aspects &= Math.abs(PhoneMesh.dim(mm).hx() / PhoneMesh.dim(mm).hy() - aspect) < 0.03;
+		check("todos os modelos mantem a proporcao da tela (96x171) sem esticar", aspects);
+		boolean screenInside = true;
+		for (Model mm : Model.values()) {
+			PhoneMesh.Dim dd = PhoneMesh.dim(mm);
+			double mxx = 4.0 / 104 * 2 * dd.hx(), tp = 9.0 / 186 * 2 * dd.hy();
+			screenInside &= mxx + tp >= dd.chamfer() - 0.0005;   // o canto do vidro nao passa do chanfro
+		}
+		check("o vidro da tela cabe dentro do chanfro de todos os modelos", screenInside);
+		check("antena e 3a lente aumentam o numero de quadros", PhoneMesh.build(Model.RETRO).body().size() > PhoneMesh.build(Model.RUGGED).body().size() - 20
+			&& PhoneMesh.build(Model.PRO).body().size() > PhoneMesh.build(Model.STANDARD).body().size());
 		PhoneMesh.Built std = PhoneMesh.build(Model.STANDARD);
 		double zmin = 0, zmax = 0;
 		for (double[][] q : std.body()) for (double[] v : q) { zmin = Math.min(zmin, v[2]); zmax = Math.max(zmax, v[2]); }
@@ -381,7 +367,7 @@ public class LookHarness {
 										double[] pnt = {a[0] + (b[0] - a[0]) * w - q.center()[0], a[1] + (b[1] - a[1]) * w - q.center()[1], a[2] + (b[2] - a[2]) * w - q.center()[2]};
 										double lx = PhoneMesh.dot(pnt, q.basis()[0]), ly = PhoneMesh.dot(pnt, q.basis()[1]), lz = PhoneMesh.dot(pnt, q.basis()[2]);
 										samples++;
-										if (Math.abs(lx) < dm.hx() && Math.abs(ly) < dm.hy() && Math.abs(lz) < dm.hz() + 0.003) worstInside++;
+										if (Math.abs(lx) < dm.hx() && Math.abs(ly) < dm.hy() && Math.abs(lz) < dm.hz() + (dm.bumpers() ? 0.004 : 0) + 0.003) worstInside++;
 									}
 								}
 							}

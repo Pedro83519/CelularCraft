@@ -47,6 +47,7 @@ public final class PhoneCamera {
 	/** Inicia uma foto. reopenPhone: volta a abrir o celular depois (usado quando a foto foi pedida pela tela). */
 	public static void request(Minecraft mc, boolean reopenPhone, int timerSeconds) {
 		if (stage != Stage.IDLE || mc.player == null || mc.level == null) return;
+		CelularCraft.LOGGER.info("Foto: pedido (temporizador {} s, reabrir celular: {})", timerSeconds, reopenPhone);
 		reopen = reopenPhone;
 		attempt = 0;
 		factor = 0;
@@ -60,6 +61,7 @@ public final class PhoneCamera {
 	}
 
 	private static void beginHide(Minecraft mc) {
+		CelularCraft.LOGGER.info("Foto: escondendo a interface e aguardando quadros do mundo");
 		prevHide = mc.options.hideGui;
 		mc.options.hideGui = true;
 		hidden = true;
@@ -95,7 +97,8 @@ public final class PhoneCamera {
 					cancel(mc, "Nao foi possivel capturar a imagem");
 					return;
 				}
-				if (frames >= 2) shoot(mc);
+				// 2 quadros de mundo sem interface; se o contador de quadros nao andar (evento de renderizacao indisponivel), basta esperar ~5 ticks
+				if (frames >= 2 || waitTicks >= 5) shoot(mc);
 			}
 			case WAIT -> {
 				if (++waitTicks > 400) cancel(mc, "A foto demorou demais e foi cancelada");
@@ -112,6 +115,7 @@ public final class PhoneCamera {
 		f = Math.max(f, (int) Math.ceil(w / (double) Protocol.MAX_PHOTO_SIDE));
 		f = Math.max(f, (int) Math.ceil(h / (double) Protocol.MAX_PHOTO_SIDE));
 		factor = Math.max(f, factor);   // numa nova tentativa so aumenta
+		CelularCraft.LOGGER.info("Foto: capturando {}x{} (reducao {}x, tentativa {}, quadros {})", w, h, factor, attempt + 1, frames);
 		try {
 			Screenshot.takeScreenshot(mc.getMainRenderTarget(), factor, image -> {
 				try {
@@ -134,12 +138,13 @@ public final class PhoneCamera {
 			});
 		} catch (Throwable t) {
 			CelularCraft.LOGGER.error("Captura de foto indisponivel", t);
-			cancel(mc, "A captura de fotos nao funcionou nesta versao (veja o log)");
+			cancel(mc, "Captura indisponivel: " + t.getClass().getSimpleName() + " (veja o log)");
 		}
 	}
 
 	private static void onEncoded(Minecraft mc, byte[] data) {
 		if (stage != Stage.WAIT) return;   // cancelada enquanto codificava
+		CelularCraft.LOGGER.info("Foto: imagem codificada ({} bytes)", data == null ? -1 : data.length);
 		if (data == null) {
 			cancel(mc, "Nao foi possivel gerar a foto");
 			return;
@@ -172,6 +177,7 @@ public final class PhoneCamera {
 			cancel(mc, "A imagem gerada e invalida");
 			return;
 		}
+		CelularCraft.LOGGER.info("Foto: salva como {}", name);
 		restore(mc);
 		ScreenSnapshots.invalidatePhotoCount();
 		Looks.record(LookState.Stat.PHOTOS);
