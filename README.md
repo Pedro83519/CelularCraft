@@ -40,6 +40,8 @@ Os dois lados falam o protocolo `celularcraft:main` ([PROTOCOLO.md](PROTOCOLO.md
 - **Tela 3D / teclas**: Config. > "Tela 3D, teclas e mais": celular 3D, efeitos, botao fechar rapido, tamanho (70-130%), posicao lado/altura, liberar looks (teste). Teclas se mudam em Controles > CelularCraft.
 - **Nao implementado**: escala (zoom) da interface interativa do celular (segue a "Escala da GUI" do Minecraft); anti-cheat dos desbloqueios; ver "Limites conhecidos" no relatorio.
 
+> **Atualizando por cima de um repositorio antigo?** Extrair um ZIP nao apaga arquivos removidos e o guarda de separacao falha. Rode `bash tools/limpar-obsoletos.sh --apply` (apaga so o que esta em `gradle/obsolete-files.txt`) e faca commit.
+
 ## Requisitos
 - **Cliente:** Minecraft Java 1.21.11, Fabric Loader 0.20.1+, Fabric API 0.141.7+1.21.11. Simple Voice Chat (opcional, so para chamadas/audios).
 - **Servidor Paper/Purpur:** Paper ou Purpur 1.21.11, Java 21+. Simple Voice Chat (plugin `voicechat`, API 2.5.0) opcional, so para chamadas/audios.

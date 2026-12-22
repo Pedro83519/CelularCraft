@@ -43,6 +43,7 @@ if [ "${#problems[@]}" -gt 0 ]; then
   echo >&2
   echo "Correcao: common/ e a unica fonte das classes e recursos compartilhados. Apague do repositorio os arquivos listados" >&2
   echo "como DUPLICADO ou OBSOLETO (restos de versoes antigas; veja MIGRACAO-3.2.md) e mantenha common/ sem imports de plataforma." >&2
+  echo "Atalho para os OBSOLETOS: bash tools/limpar-obsoletos.sh --apply   (apaga so o que esta em gradle/obsolete-files.txt)." >&2
   exit 1
 fi
 echo "Separacao common/Fabric/Paper: OK (sem duplicatas, sem obsoletos, common/ sem dependencia de plataforma)"

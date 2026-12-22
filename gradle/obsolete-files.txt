@@ -26,3 +26,6 @@ common/src/main/java/com/celularcraft/cosmetics/Slot.java        # removido
 common/src/main/resources/data/celularcraft/cosmetics/catalog.json  # removido
 src/client/java/com/celularcraft/client/LocalFx.java             # removido: sem particulas locais
 exemplos/pacote-exemplo/pack.json  # removido: pacotes de particulas nao existem mais
+tools/gen_icons.py                                               # removido (rev5): gerava os icones dos cosmeticos de particulas
+docs/PACOTES.md                                                  # removido (rev4): pacotes de particulas nao existem mais
+src/main/resources/assets/celularcraft/textures/gui/cosmetic     # removido (rev4): pasta dos 48 icones de particulas
