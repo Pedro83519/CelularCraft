@@ -96,10 +96,12 @@ public final class HeldPhoneRenderer {
 		float selfP = HeldPhones.selfProgress();
 		if (selfP > 0.01f && !mc.player.isSpectator()) {
 			float e = HeldPhones.ease(selfP);
-			SELF_SCREEN.setTarget(mc.screen instanceof PhoneScreen ? ScreenAnim.ACTIVE : ScreenAnim.REST);
+			// tela em brilho total quando a interface esta aberta, ha chamada ou chegou mensagem; apagada de leve no resto
+			SELF_SCREEN.setTarget(mc.screen instanceof PhoneScreen || ClientState.call() != null || HandNotice.active(System.currentTimeMillis()) ? ScreenAnim.ACTIVE : ScreenAnim.REST);
 			Look look = HeldPhones.lookOf("", true);
 			if (firstPerson) {
-				if (!(mc.screen instanceof PhoneScreen)) drawFirstPerson(consumers, matrices, cam, mc.player, look, e);
+				// quadro que vai ser capturado no modo Mundo da videochamada: sem braco/celular, o outro lado ve o mundo limpo
+				if (!(mc.screen instanceof PhoneScreen) && !PhoneVideo.captureDue()) drawFirstPerson(consumers, matrices, cam, mc.player, look, e);
 			} else {
 				drawThirdPerson(consumers, matrices, mc.player, cp, pt, e, look, SELF_SCREEN);
 			}

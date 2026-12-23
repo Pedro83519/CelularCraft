@@ -67,8 +67,8 @@ public final class PhoneHud {
 			if (mc.screen == null) Toasts.render(g, mc.font, w);
 		}
 		if (mc.screen != null || mc.options.hideGui || progress <= 0f) return;
-		// celular 3D na mao ativo: o celular do canto da tela so aparece durante uma chamada
-		if (hand3dActive() && ClientState.call() == null) return;
+		// celular 3D na mao ativo: ele e o unico celular (mensagens e chamadas aparecem na tela dele); o do canto so existe como reserva
+		if (hand3dActive()) return;
 		PhoneScreen s = instance();
 		// 1.21.11: Screen.init(int, int) e final; `minecraft` e `font` ja vem do construtor. Na primeira chamada monta a
 		// interface; nas seguintes (janela redimensionada) reposiciona/reconstroi os widgets.

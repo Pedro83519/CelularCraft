@@ -23,6 +23,7 @@ public final class ScreenSnapshots {
 
 	/** Chave da pagina atual (muda => a tela 3D anima a abertura do app). */
 	public static String pageKey() {
+		if (ClientState.call() != null) return "CALL:" + ClientState.call().get("s").getAsString();
 		PhoneSession.Entry e = LiveSession.current();
 		return e.page + ":" + e.convId + ":" + e.contactId;
 	}
@@ -65,6 +66,12 @@ public final class ScreenSnapshots {
 		PhoneSession.Entry e = standby ? new PhoneSession.Entry() : LiveSession.current();
 		m.key = standby ? "STANDBY" : pageKey();
 		String page = e.page;
+		long nowMs = System.currentTimeMillis();
+		if (!standby) {
+			m.noticeTitle = HandNotice.title(nowMs);
+			m.noticeBody = HandNotice.body(nowMs);
+			if (ClientState.call() != null) page = "CALL";   // uma chamada (recebida, feita ou em andamento) aparece sempre na tela da mao
+		}
 		m.title = pageTitle(page);
 		switch (page) {
 			case "MESSAGES", "GROUP" -> {
@@ -121,8 +128,7 @@ public final class ScreenSnapshots {
 			case "CALL" -> {
 				m.kind = "CALL";
 				JsonObject call = ClientState.call();
-				m.lines.add(call == null ? "" : str(call, "name"));
-				m.lines.add(call == null ? "Chamada encerrada" : "Em chamada");
+				m.lines.addAll(callLines(call));
 			}
 			case "CAMERA" -> {
 				m.kind = "CAMERA";
@@ -183,6 +189,37 @@ public final class ScreenSnapshots {
 			}
 		}
 		return m;
+	}
+
+	/** Linhas da tela de chamada (veja ScreenFace.call): nome, estado, cronometro, aviso extra, botao verde, botao vermelho. */
+	static java.util.List<String> callLines(JsonObject call) {
+		java.util.List<String> l = new java.util.ArrayList<>();
+		if (call == null) {
+			l.add("");
+			l.add("Chamada encerrada");
+			return l;
+		}
+		String st = str(call, "s");
+		boolean video = call.has("video") && call.get("video").getAsBoolean();
+		l.add(str(call, "name"));
+		l.add(switch (st) {
+			case "in" -> video ? "Videochamada recebida" : "Chamada recebida";
+			case "out" -> video ? "Chamando (video)..." : "Chamando...";
+			default -> video ? "Em videochamada" : "Em chamada";
+		});
+		if ("active".equals(st)) {
+			int dur = (call.has("dur") ? call.get("dur").getAsInt() : 0) + (int) ((System.currentTimeMillis() - ClientState.receivedAt) / 1000);
+			l.add(String.format("%02d:%02d", Math.max(0, dur) / 60, Math.max(0, dur) % 60));
+			boolean muted = call.has("mute") && call.get("mute").getAsBoolean();
+			boolean cam = call.has("cam") && call.get("cam").getAsBoolean();
+			l.add(muted ? "Microfone mudo" : video && cam ? "Camera ligada" : "");
+		} else {
+			l.add("");
+			l.add("");
+		}
+		l.add("in".equals(st) ? "[" + CelularCraftClient.answerKeyLabel() + "] Atender" : "");
+		l.add("[" + CelularCraftClient.hangupKeyLabel() + "] " + ("in".equals(st) ? "Recusar" : "out".equals(st) ? "Cancelar" : "Desligar"));
+		return l;
 	}
 
 	private static String lastText(JsonObject c) {

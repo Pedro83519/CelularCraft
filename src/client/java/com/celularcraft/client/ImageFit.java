@@ -79,6 +79,23 @@ public final class ImageFit {
 		return 0xFF000000 | r << 16 | g << 8 | b;
 	}
 
+	/**
+	 * Maior reducao inteira k (k <= largura/alvo) que divide a largura E a altura da janela: o Screenshot do Minecraft recusa
+	 * (IllegalArgumentException) reducoes que nao dividem o tamanho da imagem. Devolve 1 se nao houver outra.
+	 */
+	public static int captureDivisor(int w, int h, int targetW) {
+		if (w <= 0 || h <= 0 || targetW <= 0) return 1;
+		for (int k = Math.max(1, w / targetW); k > 1; k--) if (w % k == 0 && h % k == 0) return k;
+		return 1;
+	}
+
+	/** Pixels ARGB brutos (de uma captura) -> imagem opaca reduzida para caber em maxW x maxH (nunca amplia). */
+	public static Img shrink(int[] argb, int w, int h, int maxW, int maxH) {
+		int[] a = new int[w * h];
+		for (int i = 0; i < a.length; i++) a[i] = 0xFF000000 | argb[i];
+		return fit(new Img(w, h, a), maxW, maxH);
+	}
+
 	/** Reduz mantendo a proporcao para caber em maxW x maxH (nunca amplia). */
 	public static Img fit(Img s, int maxW, int maxH) {
 		double k = Math.min(1.0, Math.min((double) maxW / s.w, (double) maxH / s.h));

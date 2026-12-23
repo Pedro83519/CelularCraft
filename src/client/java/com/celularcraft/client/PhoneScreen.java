@@ -105,7 +105,7 @@ public class PhoneScreen extends Screen {
 		send(action, extra);
 	}
 
-	private static void send(String action, JsonObject extra) {
+	static void send(String action, JsonObject extra) {
 		JsonObject o = extra == null ? new JsonObject() : extra;
 		o.addProperty("a", action);
 		// O modo vem de ServerSupport (handshake no JOIN), nunca de um canSend() isolado: uma conexao ainda iniciando
@@ -1451,7 +1451,7 @@ public class PhoneScreen extends Screen {
 				// indicador de privacidade
 				if (cam) {
 					if ((System.currentTimeMillis() / 600) % 2 == 0) Draw.circle(g, fx + 7, fy + fh - 8, 3, RED);
-					g.drawString(font, PhoneVideo.failed() ? "Captura indisponivel (veja o log)" : (ClientConfig.selfieCam ? "AO VIVO: seu avatar" : "AO VIVO: sua tela"), fx + 14, fy + fh - 12, 0xFFFFFFFF, false);
+					g.drawString(font, PhoneVideo.failed() ? clip("Captura falhou: " + PhoneVideo.error(), fw - 22) : (ClientConfig.selfieCam ? "AO VIVO: seu avatar" : "AO VIVO: sua tela"), fx + 14, fy + fh - 12, 0xFFFFFFFF, false);
 				} else {
 					g.drawString(font, "Ligue a camera: o outro lado ve voce", fx + 4, fy + fh - 12, 0xAAFFFFFF, false);
 				}

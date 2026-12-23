@@ -2,5 +2,7 @@
 	"key.category.celularcraft.celular": "CelularCraft",
 	"key.celularcraft.open_phone": "Abrir celular",
 	"key.celularcraft.toggle_phone": "Mostrar / guardar celular",
-	"key.celularcraft.take_photo": "Tirar foto (celular na mao)"
+	"key.celularcraft.take_photo": "Tirar foto (celular na mao)",
+	"key.celularcraft.answer_call": "Atender chamada (celular na mao)",
+	"key.celularcraft.hangup_call": "Desligar ou recusar chamada (celular na mao)"
 }

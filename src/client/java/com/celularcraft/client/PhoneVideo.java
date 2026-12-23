@@ -4,7 +4,6 @@ import com.celularcraft.CelularCraft;
 import com.celularcraft.Protocol;
 import com.google.gson.JsonObject;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -15,8 +14,6 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * Video "camera do jogo" (modo Mundo): captura a imagem do mundo na SUA visao (sem HUD e sem o celular, sem trocar a camera),
@@ -33,14 +30,11 @@ public final class PhoneVideo {
 	private static int rw, rh;
 	private static long lastFrameMs, lastCapture;
 	private static volatile boolean pending;
-	private static boolean failed;
-
-	/** Codifica os quadros fora da thread de renderizacao (uma thread so, mantem a ordem). */
-	private static final ExecutorService ENCODER = Executors.newSingleThreadExecutor(r -> {
-		Thread t = new Thread(r, "celularcraft-video");
-		t.setDaemon(true);
-		return t;
-	});
+	private static boolean failed;       // desistiu (varias falhas seguidas)
+	private static String lastError;
+	private static int failCount;
+	private static long nextTryAt;
+	private static final int[] WIDTHS = {128, 112, 96, 80, 64};
 
 	/**
 	 * NativeImage -> bytes PNG. O 1.21.11 nao tem mais NativeImage.asByteArray(); a API publica que sobrou para PNG e
@@ -59,8 +53,14 @@ public final class PhoneVideo {
 		}
 	}
 
+	/** A captura esta falhando agora? (a tela da chamada mostra {@link #error()}) */
 	public static boolean failed() {
-		return failed;
+		return lastError != null;
+	}
+
+	/** Texto curto do ultimo erro de captura (nome da excecao), ou null. */
+	public static String error() {
+		return lastError;
 	}
 
 	/**
@@ -74,6 +74,17 @@ public final class PhoneVideo {
 			&& ServerSupport.hasFeature(Protocol.F_VIDEO);
 	}
 
+	/**
+	 * Este quadro sera capturado (modo Mundo, intervalo cumprido, sem captura em andamento)? O celular/braco da mao NAO sao
+	 * desenhados no mundo nesse quadro, para o outro lado ver o mundo sem o celular na frente (o celular some por 1 quadro a
+	 * cada ~250 ms; nos demais quadros aparece normalmente).
+	 */
+	public static boolean captureDue() {
+		if (!streaming() || pending) return false;
+		long now = System.currentTimeMillis();
+		return now >= nextTryAt && now - lastCapture >= CAPTURE_INTERVAL_MS;
+	}
+
 	/** Chamado todo quadro, no inicio da renderizacao do HUD (o mundo ja esta desenhado, a interface ainda nao). */
 	public static void tick(Minecraft mc) {
 		JsonObject c = ClientState.call();
@@ -81,45 +92,30 @@ public final class PhoneVideo {
 		if (!activeVideo) {
 			clear();
 			failed = false;
+			lastError = null;
+			failCount = 0;
+			nextTryAt = 0;
 			return;
 		}
-		if (!streaming() || pending) return;
+		if (!captureDue()) return;
 		long now = System.currentTimeMillis();
-		if (now - lastCapture < CAPTURE_INTERVAL_MS) return;
 		lastCapture = now;
 		pending = true;
-		int factor = Math.max(1, Math.round(mc.getWindow().getWidth() / (float) TARGET_WIDTH));
-		try {
-			Screenshot.takeScreenshot(mc.getMainRenderTarget(), factor, image -> {
-				// o NativeImage e nosso: quem codifica fecha, mesmo se o executor recusar a tarefa
-				try {
-					ENCODER.execute(() -> {
-						byte[] png = null;
-						try {
-							png = encodePng(image);
-						} catch (Throwable e) {
-							CelularCraft.LOGGER.warn("Falha ao codificar quadro da camera", e);
-						} finally {
-							image.close();
-						}
-						final byte[] data = png;
-						mc.execute(() -> {
-							pending = false;
-							if (data != null && Protocol.validFrame(data) && streaming()) {
-								ClientNet.send(Protocol.frame(Protocol.FRAME_C2S, data));
-							}
-						});
-					});
-				} catch (RuntimeException e) {
-					image.close();
-					mc.execute(() -> pending = false);
-				}
-			});
-		} catch (Throwable t) {
-			CelularCraft.LOGGER.error("Captura da camera do jogo indisponivel; desativando", t);
-			failed = true;
+		FrameGrab.grab(mc, WIDTHS, Protocol.MAX_FRAME_SIDE, Protocol.MAX_FRAME_BYTES, (png, err) -> {
 			pending = false;
-		}
+			if (err != null) {
+				failCount++;
+				lastError = err.getClass().getSimpleName();
+				if (failCount == 1 || failCount >= 5) CelularCraft.LOGGER.error("Captura da camera do jogo falhou (tentativa {})", failCount, err);
+				nextTryAt = System.currentTimeMillis() + 2000;
+				if (failCount >= 5) failed = true;   // desiste ate o fim da chamada
+				return;
+			}
+			if (failCount > 0) CelularCraft.LOGGER.info("Captura da camera do jogo voltou a funcionar");
+			failCount = 0;
+			lastError = null;
+			if (png != null && Protocol.validFrame(png) && streaming()) ClientNet.send(Protocol.frame(Protocol.FRAME_C2S, png));
+		});
 	}
 
 	/** Quadro recebido do outro jogador. */
@@ -165,5 +161,8 @@ public final class PhoneVideo {
 		clear();
 		pending = false;
 		failed = false;
+		lastError = null;
+		failCount = 0;
+		nextTryAt = 0;
 	}
 }

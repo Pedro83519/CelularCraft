@@ -2,5 +2,7 @@
 	"key.category.celularcraft.celular": "CelularCraft",
 	"key.celularcraft.open_phone": "Open phone",
 	"key.celularcraft.toggle_phone": "Show / put away phone",
-	"key.celularcraft.take_photo": "Take photo (phone in hand)"
+	"key.celularcraft.take_photo": "Take photo (phone in hand)",
+	"key.celularcraft.answer_call": "Answer call (phone in hand)",
+	"key.celularcraft.hangup_call": "Hang up or decline call (phone in hand)"
 }

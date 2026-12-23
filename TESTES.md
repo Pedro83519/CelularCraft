@@ -1,11 +1,11 @@
-# Testes - CelularCraft 3.3.0 (rev5)
+# Testes - CelularCraft 3.3.0 (rev8)
 
 Tres categorias, que NAO se misturam:
 
 | Categoria | O que e | Situacao nesta versao |
 |---|---|---|
 | **Build real (Gradle)** | `./gradlew build` do mod e de `paper-plugin/` | **NAO executado** (sem acesso aos repositorios). So o seu GitHub Actions confirma. |
-| **Testes com stubs** | `tools/harness/run.sh`: codigo real de `common/`, `FabricHost`, `ServerProtocol` e de parte do cliente contra substitutos minimos; `tools/harness/paper-check.sh` | **409 verificacoes, 0 falhas** (tabela abaixo) + **16 do guarda de separacao** (`separation-test.sh`). Prova a LOGICA, nao o jogo, nem o Fabric/Paper reais. |
+| **Testes com stubs** | `tools/harness/run.sh`: codigo real de `common/`, `FabricHost`, `ServerProtocol` e de parte do cliente contra substitutos minimos; `tools/harness/paper-check.sh` | **435 verificacoes, 0 falhas** (tabela abaixo) + **16 do guarda de separacao** (`separation-test.sh`). Prova a LOGICA, nao o jogo, nem o Fabric/Paper reais. |
 | **Testes reais no Minecraft/Paper/SVC** | Cliente + servidor + Simple Voice Chat de verdade | **Nenhum foi executado.** Tudo marcado NAO TESTADO precisa ser conferido por voce. |
 
 **Compilacao:** nem o mod nem o plugin foram compilados aqui; **por isso nao ha .jar**. Alem dos stubs foram feitas: checagem de sintaxe de todos os fontes (`javac` so com parse),
@@ -23,8 +23,9 @@ Nada disso verifica as assinaturas REAIS do Minecraft, Fabric ou Paper: se um st
 | 3.2 protocolo (`ProtoHarness`) | 49 |
 | 3.2 rev3: entrypoint Fabric (`CelularCraft.java` real sobre stubs do Fabric) | 13 |
 | 3.3.0 (`LookHarness`): catalogo de looks (60, 8 modelos, 26 texturas 256x256, rotulos fan-made), protocolo/servidor da capa no HELD, `LookState`, `PhoneSession`, fonte/`Pix`/`ScreenFace`, `ScreenAnim`, `PhoneMesh` (8 modelos: tamanhos, proporcao, vidro dentro do chanfro, antena do RETRO, 3 lentes do PRO), `OffHandPose` (mao nao atravessa o celular, inclusive paralamas) | 92 |
-| 3.3.0 rev5 (`ImageHarness`): leitura de PNG/JPG/GIF/BMP, transparencia, limites (16 MB, 8192 px, vazio, truncado, texto .png), `fit`/`cover`/circulo, PNG de ida e volta, gravar/reler/remover `profile.png` e `wallpaper.png`, arquivo salvo corrompido, tela 3D com papel de parede/foto | 35 |
-| **Total** | **409 ok, 0 falhas** (67+47+16+56+34+49+13+92+35) |
+| 3.3.0 rev5 (`ImageHarness`): leitura de PNG/JPG/GIF/BMP, transparencia, limites (16 MB, 8192 px, vazio, truncado, texto .png), `fit`/`cover`/circulo, PNG de ida e volta, gravar/reler/remover `profile.png` e `wallpaper.png`, arquivo salvo corrompido, tela 3D com papel de parede/foto | 45 (inclui o divisor de captura em 13 tamanhos de janela) |
+| 3.3.0 rev8 (`HandPhoneHarness`): aviso de mensagem (HandNotice), tela de chamada (botoes, cronometro, textos longos), faixa de mensagem | 16 |
+| **Total** | **435 ok, 0 falhas** (67+47+16+56+34+49+13+92+45+16) |
 
 **rev4:** as colecoes de particulas foram REMOVIDAS (os testes delas - `CreatorHarness`, partes de `CosHarness`/`LookHarness` - sairam junto; por isso o total caiu de 485 para 374). Nao ha mais teste de `openssl`.
 Nao existe teste automatico para: Enter no chat, captura de foto, modo avatar da videochamada, a janela de arquivos (`FilePicker`/tinyfd), arrastar e soltar (`onFilesDrop`) e o desenho da foto/papel de parede na GUI (tudo isso depende de classes reais do Minecraft).
@@ -113,10 +114,12 @@ Contagem: servidor 3.1 = 56 verificacoes (`PhotoHarness`), cliente 3.1 = 34 (`Cl
 | Enter envia a mensagem na pagina de conversa (`PhoneScreen.keyPressed(KeyEvent)`) | **NAO TESTADO** (so checagem de simbolos) |
 | Foto: causa da falha relatada NAO identificada; ha endurecimento (espera por quadros OU 5 ticks) e logs `Foto: ...` no `latest.log` | **NAO TESTADO** |
 | Videochamada modo Avatar: quem mostra a camera fica em 1a pessoa; quem ve renderiza o personagem (entidade real ou `RemotePlayer` com skin da tab list) com bracos levantados + celular 2D | **NAO TESTADO** (posicao do celular 2D, skin do `RemotePlayer` e o Mixin do braco na GUI nao calibrados) |
-| Videochamada modo Mundo (quadros da tela do jogo) | NAO TESTADO no jogo (encaminhamento de quadros: STUBS) |
+| Videochamada modo Mundo (`FrameGrab`: captura valida para qualquer janela, ate 128 px, retentativas, erro na tela) | divisor/reducao/proporcao: STUBS; captura real e envio: **NAO TESTADO no jogo** (causa do erro original nao confirmada) |
 
 | rev5: janela "Abrir arquivo" do sistema (tinyfd por reflexao) e arrastar-e-soltar de imagem em Perfil/Aparencia | **NAO TESTADO** |
 | rev5: foto de perfil redonda e papel de parede desenhados na GUI e na tela 3D | STUBS (a imagem em pixels); NAO TESTADO como aparece no jogo |
+
+| rev8: celular 2D do canto sumiu com o 3D ativo; chamada/mensagem na tela da mao; teclas Y/U; subir sozinho | tela de chamada e faixa: STUBS; o resto **NAO TESTADO no jogo** |
 
 ### Roteiro manual da rev4
 1. Build verde no Actions (assinaturas novas: `KeyEvent`, `InventoryScreen.renderEntityInInventoryFollowsMouse`, `RemotePlayer`, `Screenshot`). Mande o log se falhar.
@@ -170,7 +173,7 @@ Contagem: servidor 3.1 = 56 verificacoes (`PhotoHarness`), cliente 3.1 = 34 (`Cl
 
 
 ## 3.3.0 - o que foi executado de fato nesta entrega
-- `bash tools/harness/run.sh` -> `RESULTADO: 409 ok, 0 falhas` (stubs; logica pura e geometria; NAO o jogo).
+- `bash tools/harness/run.sh` -> `RESULTADO: 435 ok, 0 falhas` (stubs; logica pura e geometria; NAO o jogo).
 - `bash tools/harness/flow-check.sh` -> OK (erros de lambda/fluxo; nao verifica simbolos do Minecraft).
 - `bash tools/check-separation.sh`, `bash tools/harness/separation-test.sh` (16 ok), `bash tools/harness/paper-check.sh` (contra stubs do Bukkit).
 - Varredura javac de TODOS os fontes do cliente/mod: so restam "simbolo nao encontrado" de classes do Minecraft/Fabric/SLF4J (esperado sem as dependencias); nenhum simbolo proprio do projeto faltando.

@@ -2,22 +2,18 @@ package com.celularcraft.client;
 
 import com.celularcraft.CelularCraft;
 import com.celularcraft.Protocol;
-import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 
 import java.io.IOException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * Camera do celular: tira uma foto do mundo exatamente como o jogador o ve, sem a interface e sem o celular.
  * Fluxo: (temporizador) -> fecha a tela do celular, esconde a interface e aguarda 2 quadros do mundo ->
- * Screenshot.takeScreenshot reduzido (~400 px de largura) -> PNG; se passar de 200 KB tenta de novo mais reduzido (ate 3x) ->
+ * FrameGrab (captura valida para qualquer tamanho de janela, ~400 px de largura, mais estreita se o PNG passar do limite) ->
  * salva na galeria do servidor atual. Interrompe (e restaura a interface) se outra tela abrir ou se o jogador sair.
  */
 public final class PhoneCamera {
@@ -28,17 +24,12 @@ public final class PhoneCamera {
 
 	private enum Stage { IDLE, COUNTDOWN, HIDE, SHOOT, WAIT }
 
-	private static final int TARGET_WIDTH = 400;
+	/** Larguras tentadas, da maior para a menor, ate o PNG caber em {@link Protocol#MAX_PHOTO_BYTES}. */
+	private static final int[] WIDTHS = {400, 320, 256, 192};
 	private static Stage stage = Stage.IDLE;
-	private static int countdown, waitTicks, frames, attempt, factor;
+	private static int countdown, waitTicks, frames;
 	private static boolean reopen, prevHide, hidden;
 	private static long flashAt;
-
-	private static final ExecutorService ENCODER = Executors.newSingleThreadExecutor(r -> {
-		Thread t = new Thread(r, "celularcraft-photo");
-		t.setDaemon(true);
-		return t;
-	});
 
 	public static boolean busy() {
 		return stage != Stage.IDLE;
@@ -49,8 +40,6 @@ public final class PhoneCamera {
 		if (stage != Stage.IDLE || mc.player == null || mc.level == null) return;
 		CelularCraft.LOGGER.info("Foto: pedido (temporizador {} s, reabrir celular: {})", timerSeconds, reopenPhone);
 		reopen = reopenPhone;
-		attempt = 0;
-		factor = 0;
 		if (mc.screen != null) mc.setScreen(null);
 		if (timerSeconds > 0) {
 			stage = Stage.COUNTDOWN;
@@ -110,36 +99,15 @@ public final class PhoneCamera {
 	private static void shoot(Minecraft mc) {
 		stage = Stage.WAIT;
 		waitTicks = 0;
-		int w = Math.max(1, mc.getWindow().getWidth()), h = Math.max(1, mc.getWindow().getHeight());
-		int f = Math.max(1, Math.round(w / (float) TARGET_WIDTH));
-		f = Math.max(f, (int) Math.ceil(w / (double) Protocol.MAX_PHOTO_SIDE));
-		f = Math.max(f, (int) Math.ceil(h / (double) Protocol.MAX_PHOTO_SIDE));
-		factor = Math.max(f, factor);   // numa nova tentativa so aumenta
-		CelularCraft.LOGGER.info("Foto: capturando {}x{} (reducao {}x, tentativa {}, quadros {})", w, h, factor, attempt + 1, frames);
-		try {
-			Screenshot.takeScreenshot(mc.getMainRenderTarget(), factor, image -> {
-				try {
-					ENCODER.execute(() -> {
-						byte[] png = null;
-						try {
-							png = PhoneVideo.encodePng(image);
-						} catch (Throwable e) {
-							CelularCraft.LOGGER.warn("Falha ao codificar a foto", e);
-						} finally {
-							image.close();
-						}
-						final byte[] data = png;
-						mc.execute(() -> onEncoded(mc, data));
-					});
-				} catch (RuntimeException e) {
-					image.close();
-					mc.execute(() -> cancel(mc, "Nao foi possivel gerar a foto"));
-				}
-			});
-		} catch (Throwable t) {
-			CelularCraft.LOGGER.error("Captura de foto indisponivel", t);
-			cancel(mc, "Captura indisponivel: " + t.getClass().getSimpleName() + " (veja o log)");
-		}
+		CelularCraft.LOGGER.info("Foto: capturando {}x{} (quadros {})", mc.getWindow().getWidth(), mc.getWindow().getHeight(), frames);
+		FrameGrab.grab(mc, WIDTHS, Protocol.MAX_PHOTO_SIDE, Protocol.MAX_PHOTO_BYTES, (png, err) -> {
+			if (err != null) {
+				CelularCraft.LOGGER.error("Captura de foto falhou", err);
+				if (stage == Stage.WAIT) cancel(mc, "Captura falhou: " + err.getClass().getSimpleName() + " (veja o log)");
+				return;
+			}
+			onEncoded(mc, png);
+		});
 	}
 
 	private static void onEncoded(Minecraft mc, byte[] data) {
@@ -150,15 +118,7 @@ public final class PhoneCamera {
 			return;
 		}
 		if (data.length > Protocol.MAX_PHOTO_BYTES) {
-			if (attempt < 3) {
-				attempt++;
-				factor++;
-				stage = Stage.SHOOT;
-				frames = 2;
-				shoot(mc);
-			} else {
-				cancel(mc, "A foto ficou grande demais para a galeria");
-			}
+			cancel(mc, "A foto ficou grande demais para a galeria");
 			return;
 		}
 		if (!Protocol.validPhoto(data)) {
@@ -205,7 +165,6 @@ public final class PhoneCamera {
 	public static void reset(Minecraft mc) {
 		restore(mc);
 		stage = Stage.IDLE;
-		factor = 0;
 	}
 
 	/** Contagem regressiva e clarao do obturador (desenhados pelo HUD). */

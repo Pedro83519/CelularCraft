@@ -25,6 +25,8 @@ public class CelularCraftClient implements ClientModInitializer {
 	private static KeyMapping openKey;
 	private static KeyMapping toggleKey;
 	private static KeyMapping photoKey;
+	private static KeyMapping answerKey, hangupKey;
+	private static boolean callSeen;
 	/** Ultimo estado "celular na mao" enviado ao servidor (so em servidores com o mod). */
 	private static boolean holdSent = false;
 	/** Capa anunciada junto com o estado "na mao" (3.3.0). */
@@ -50,6 +52,15 @@ public class CelularCraftClient implements ClientModInitializer {
 		else mc.getSoundManager().play(SimpleSoundInstance.forUI(MSG[v], MSG_PITCH[v]));
 	}
 
+	/** Nome da tecla de atender / desligar (para a tela do celular 3D). */
+	static String answerKeyLabel() {
+		return answerKey == null ? "Y" : answerKey.getTranslatedKeyMessage().getString();
+	}
+
+	static String hangupKeyLabel() {
+		return hangupKey == null ? "U" : hangupKey.getTranslatedKeyMessage().getString();
+	}
+
 	@Override
 	public void onInitializeClient() {
 		KeyMapping.Category category = KeyMapping.Category.register(CelularCraft.id("celular"));
@@ -73,6 +84,19 @@ public class CelularCraftClient implements ClientModInitializer {
 			"key.celularcraft.take_photo",
 			InputConstants.Type.KEYSYM,
 			GLFW.GLFW_KEY_N,
+			category
+		));
+
+		answerKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+			"key.celularcraft.answer_call",
+			InputConstants.Type.KEYSYM,
+			GLFW.GLFW_KEY_Y,
+			category
+		));
+		hangupKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+			"key.celularcraft.hangup_call",
+			InputConstants.Type.KEYSYM,
+			GLFW.GLFW_KEY_U,
 			category
 		));
 
@@ -107,6 +131,7 @@ public class CelularCraftClient implements ClientModInitializer {
 			PhoneVideo.reset();
 			PhoneAvatar.reset();
 			PhoneCamera.reset(client);
+			callSeen = false;
 			PhotoUpload.reset();
 			RemotePhotos.reset();
 			HeldPhones.reset();
@@ -129,6 +154,16 @@ public class CelularCraftClient implements ClientModInitializer {
 					if (PhoneHud.out) PhoneCamera.request(mc, false, ClientConfig.cameraTimer);
 					else Toasts.push("Camera", "Pegue o celular (tecla O) para tirar foto com N");
 				}
+			}
+			// chamadas com o celular da mao: atender/recusar/desligar sem abrir a tela cheia
+			boolean hasCall = ClientState.call() != null;
+			if (hasCall && !callSeen && PhoneHud.hand3dActive()) PhoneHud.out = true;   // chamada nova: o celular sobe sozinho
+			callSeen = hasCall;
+			while (answerKey.consumeClick()) {
+				if (mc.player != null && mc.screen == null && ClientState.ringingIn()) PhoneScreen.send("accept", null);
+			}
+			while (hangupKey.consumeClick()) {
+				if (mc.player != null && mc.screen == null && hasCall) PhoneScreen.send("end", null);
 			}
 			PhoneCamera.tick(mc);
 			PhotoUpload.tick();
@@ -157,7 +192,11 @@ public class CelularCraftClient implements ClientModInitializer {
 			if (!ClientState.set(json)) return;
 			if (!(mc.screen instanceof PhoneScreen)) Toasts.onState(before, ClientState.state);
 			if (mc.screen instanceof PhoneScreen ps) ps.onState();
-			else if (mc.screen == null && ClientState.ringingIn()) mc.setScreen(PhoneHud.instance());
+			else if (mc.screen == null && ClientState.ringingIn()) {
+				// celular da mao ativo: ele sobe e mostra a chamada (Y atende, U recusa); sem ele, abre a tela cheia como antes
+				if (PhoneHud.hand3dActive()) PhoneHud.out = true;
+				else mc.setScreen(PhoneHud.instance());
+			}
 			else PhoneHud.refresh();
 		}
 

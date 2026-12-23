@@ -19,7 +19,8 @@ public final class ScreenTexture {
 	private NativeImage image;
 	private DynamicTexture texture;
 	private Identifier id;
-	private int seenState = Integer.MIN_VALUE, seenLooks = -1, seenSession = -1, seenMinute = -1, seenCustom = -1;
+	private int seenState = Integer.MIN_VALUE, seenLooks = -1, seenSession = -1, seenMinute = -1, seenCustom = -1, seenNotice = -1;
+	private long seenSecond = -1;
 	private long seenReceived = -1;
 	private boolean failed = false;
 
@@ -44,7 +45,11 @@ public final class ScreenTexture {
 			long now = System.currentTimeMillis();
 			int minute = (int) (now / 60000L);
 			if (seenMinute != minute || seenLooks != Looks.version || seenSession != LiveSession.version || seenReceived != ClientState.receivedAt
-				|| seenCustom != CustomImages.wallpaperVersion() * 31 + CustomImages.profileVersion()) {
+				|| seenCustom != CustomImages.wallpaperVersion() * 31 + CustomImages.profileVersion()
+				|| (!standby && seenNotice != HandNotice.stamp(now))
+				|| (!standby && ClientState.call() != null && seenSecond != now / 1000)) {
+				seenNotice = HandNotice.stamp(now);
+				seenSecond = now / 1000;
 				seenMinute = minute;
 				seenLooks = Looks.version;
 				seenSession = LiveSession.version;

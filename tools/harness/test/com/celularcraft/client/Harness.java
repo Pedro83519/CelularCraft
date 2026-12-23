@@ -428,6 +428,9 @@ public class Harness {
 		int p9 = pass - p1 - p2 - p3 - p4 - p5 - p6 - p7 - p8, f9 = fail - f1 - f2 - f3 - f4 - f5 - f6 - f7 - f8;
 		ImageHarness.run();
 		int p10 = pass - p1 - p2 - p3 - p4 - p5 - p6 - p7 - p8 - p9, f10 = fail - f1 - f2 - f3 - f4 - f5 - f6 - f7 - f8 - f9;
+		int pA = pass, fA = fail;
+		HandPhoneHarness.run();
+		int p11 = pass - pA, f11 = fail - fA;
 		System.out.println("\nRESUMO POR BLOCO (stubs, sem o jogo real):");
 		System.out.println("  servidor (PhoneManager):     " + p1 + " ok, " + f1 + " falhas");
 		System.out.println("  cliente (ServerSupport/Local): " + p2 + " ok, " + f2 + " falhas");
@@ -439,6 +442,7 @@ public class Harness {
 		System.out.println("  3.2.1 entrypoint Fabric (CelularCraft.java real): " + p8 + " ok, " + f8 + " falhas");
  		System.out.println("  3.3.0 looks/sessao/tela 3D/modelo v2/off hand: " + p9 + " ok, " + f9 + " falhas");
 		System.out.println("  3.3.0 rev5 foto de perfil/papel de parede do arquivo: " + p10 + " ok, " + f10 + " falhas");
+		System.out.println("  3.3.0 rev8 celular da mao (chamadas/mensagens na tela 3D): " + p11 + " ok, " + f11 + " falhas");
 		System.out.println("RESULTADO: " + pass + " ok, " + fail + " falhas");
 		System.exit(fail == 0 ? 0 : 1);
 	}

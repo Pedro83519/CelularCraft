@@ -20,7 +20,7 @@ Os dois lados falam o protocolo `celularcraft:main` ([PROTOCOLO.md](PROTOCOLO.md
 > desenvolvimento nao alcanca `services.gradle.org`, os repositorios do Fabric/Mojang/PaperMC nem o Maven Central, entao
 > **`./gradlew build` nao foi executado em nenhum dos dois componentes**. Por isso **nao ha `.jar` do mod nem do plugin nesta entrega**: eles so devem existir
 > depois que o seu GitHub Actions (`.github/workflows/build.yml`, que agora compila os dois) terminar com sucesso.
-> O que foi feito: verificacao de sintaxe de todos os fontes, **409 verificacoes com stubs** (mais 16 do guarda de separacao com Gradle real) (`tools/harness`) da logica compartilhada
+> O que foi feito: verificacao de sintaxe de todos os fontes, **435 verificacoes com stubs** (mais 16 do guarda de separacao com Gradle real) (`tools/harness`) da logica compartilhada
 > (servidor, protocolo, cosmeticos, galeria, geometria) e uma checagem de tipos do plugin contra substitutos escritos a mao da API do Bukkit.
 > **Stubs nao provam compatibilidade com Minecraft, Fabric nem Paper reais.** Nao houve teste Fabric↔Paper real, nem chamada real com
 > Simple Voice Chat. Detalhes: `TESTES.md` e `RELATORIO-3.3.0.md`.
@@ -88,7 +88,7 @@ Coloque o **mesmo** `.jar` do mod em `mods/` do servidor Fabric (com Fabric API)
 - **Nao e um item registrado** (de proposito: um item novo impediria clientes sem o mod de entrar em servidores com o mod). Por isso o celular nao ocupa slot nem aparece no inventario.
 - **Servidor sem o mod**: o celular 3D aparece **so para voce** (e na sua 3a pessoa). Nada e enviado ao servidor e **os outros jogadores nao o veem**.
 - Se o desenho 3D falhar por qualquer erro, ele desliga sozinho (registrado no log) e volta o celular do canto da tela. Tambem da para desligar em Config. > "Celular 3D na mao" (`config/celularcraft/client.json`).
-- Durante uma chamada o celular do canto da tela continua aparecendo (para atender/desligar).
+- **O celular da mao e o unico celular (rev8):** chamadas (nome, estado, cronometro, mudo) e mensagens novas (faixa com remetente e previa) aparecem na tela dele; o celular 2D do canto so existe como reserva quando o 3D esta desligado. Ele sobe sozinho quando uma chamada toca ou comeca. Teclas (remapeaveis): **Y atende**, **U recusa/desliga**; **P** abre a tela cheia para tudo o mais.
 
 ## Aplicativos
 Tela inicial nova: grade de aplicativos + **dock** (Mensagens, Chamadas, Camera, Galeria), data/hora, cartao do jogador, selos de nao lidas/perdidas,
@@ -134,7 +134,7 @@ Em telas pequenas o layout compacta (some o cartao do jogador, etc.).
 ## Videochamada (servidores com o mod)
 A camera comeca desligada.
 - **Modo Avatar (padrao, 3.3.0 rev4):** quem liga a camera **continua em primeira pessoa** (a visao do jogo nao muda) e **nenhuma imagem e enviada**. Quem assiste ve o **personagem do outro de frente, segurando o celular** (desenhado no proprio cliente de quem assiste: o jogador real se ele esta carregado no mundo, ou um boneco com a skin dele), e a sua miniatura no canto. O celular na mao do boneco e uma ilustracao 2D; armadura/itens nao aparecem quando o boneco e criado localmente.
-- **Modo Mundo (botao "Avatar/Mundo" na chamada, ou Config. > Tela 3D):** envia ~4 quadros/s da imagem do jogo na sua visao (96 px, PNG, sem HUD nem celular); aparece "AO VIVO: sua tela".
+- **Modo Mundo (botao "Avatar/Mundo" na chamada, ou Config. > Tela 3D):** envia ~4 quadros/s da imagem do jogo na sua visao (ate 128 px, PNG, sem HUD; o braco e o celular em 1a pessoa somem da sua vista); se a captura falhar a tela mostra "Captura falhou: <erro>" e tenta de novo a cada 2 s; aparece "AO VIVO: sua tela".
 - Nao e webcam real (o Java nao acessa a camera do computador sem bibliotecas nativas). Nada e gravado. **Nao testado no jogo.**
 
 ## Limites conhecidos

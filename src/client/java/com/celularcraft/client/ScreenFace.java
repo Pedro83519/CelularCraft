@@ -42,6 +42,8 @@ public final class ScreenFace {
 		public Pix wallpaperPix;
 		/** Foto de perfil escolhida pelo jogador, circular (31 x 31), usada na pagina de perfil. */
 		public Pix avatarPix;
+		/** Aviso de mensagem nova (remetente / previa) no topo da tela; vazio = sem aviso. */
+		public String noticeTitle = "", noticeBody = "";
 		public Look effectLook;
 		public String iconShape = "round";
 		public String banner = "";
@@ -83,6 +85,7 @@ public final class ScreenFace {
 			default -> list(p, m);
 		}
 		if (m.kind.equals("HOME") && m.effectLook != null) LookArt.effect(p, m.effectLook, 0, BAR, W, H - BAR, tMs);
+		notice(p, m);
 		statusBar(p, m, fg);
 		// barra "inicio" embaixo
 		p.rrect(W / 2 - 12, H - 5, 24, 2, 1, Pix.withAlpha(fg, 0x99));
@@ -284,11 +287,42 @@ public final class ScreenFace {
 		}
 	}
 
+	/**
+	 * Tela de chamada. lines: 0 nome, 1 estado ("Chamada recebida", "Chamando...", "Em chamada"), 2 cronometro ("" se nao ha),
+	 * 3 aviso extra ("Microfone mudo", "Camera ligada"... ou ""), 4 texto do botao verde ("[Y] Atender" ou "" se nao ha),
+	 * 5 texto do botao vermelho ("[U] Desligar", "[U] Recusar"...).
+	 */
 	private static void call(Pix p, Model m) {
-		p.circle(W / 2, 54, 16, m.accent);
-		p.textC(m.lines.isEmpty() || m.lines.get(0).isEmpty() ? "?" : m.lines.get(0).substring(0, 1).toUpperCase(), W / 2, 50, 0xFFFFFFFF);
-		p.textC(Pix.clip(m.lines.isEmpty() ? "" : m.lines.get(0), W - 8), W / 2, 78, 0xFFFFFFFF);
-		p.textC(Pix.clip(m.lines.size() > 1 ? m.lines.get(1) : "", W - 8), W / 2, 90, 0xFFB8C0CC);
+		String name = m.lines.size() > 0 ? m.lines.get(0) : "";
+		p.circle(W / 2, 44, 16, m.accent);
+		p.textC(name.isEmpty() ? "?" : name.substring(0, 1).toUpperCase(), W / 2, 40, 0xFFFFFFFF);
+		p.textC(Pix.clip(name, W - 8), W / 2, 66, 0xFFFFFFFF);
+		p.textC(Pix.clip(m.lines.size() > 1 ? m.lines.get(1) : "", W - 8), W / 2, 78, 0xFFB8C0CC);
+		String timer = m.lines.size() > 2 ? m.lines.get(2) : "";
+		if (!timer.isEmpty()) p.textC(timer, W / 2, 90, 0xFFFFFFFF);
+		String extra = m.lines.size() > 3 ? m.lines.get(3) : "";
+		if (!extra.isEmpty()) p.textC(Pix.clip(extra, W - 8), W / 2, 102, 0xFFFFB020);
+		String yes = m.lines.size() > 4 ? m.lines.get(4) : "", no = m.lines.size() > 5 ? m.lines.get(5) : "";
+		int y = H - 20 - (yes.isEmpty() ? 0 : 16) - (no.isEmpty() ? 0 : 16);
+		if (!yes.isEmpty()) {
+			p.rrect(6, y, W - 12, 13, 6, 0xFF34C759);
+			p.textC(Pix.clip(yes, W - 16), W / 2, y + 3, 0xFFFFFFFF);
+			y += 16;
+		}
+		if (!no.isEmpty()) {
+			p.rrect(6, y, W - 12, 13, 6, 0xFFFF453A);
+			p.textC(Pix.clip(no, W - 16), W / 2, y + 3, 0xFFFFFFFF);
+		}
+	}
+
+	/** Faixa de mensagem nova no topo da tela (abaixo da barra de estado). */
+	private static void notice(Pix p, Model m) {
+		if (m.noticeTitle.isEmpty()) return;
+		int y = BAR + 2;
+		p.rrect(3, y, W - 6, 23, 5, 0xF0202630);
+		p.rrect(3, y, 2, 23, 1, 0xFF0A84FF);
+		p.text(Pix.clip(m.noticeTitle, W - 16), 8, y + 3, 0xFFFFFFFF);
+		p.text(Pix.clip(m.noticeBody, W - 16), 8, y + 13, 0xFFB8C0CC);
 	}
 
 	private static void toggles(Pix p, Model m) {

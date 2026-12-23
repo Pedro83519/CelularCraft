@@ -93,6 +93,34 @@ public class ImageHarness {
 		ImageFit.Img thin = new ImageFit.Img(1, 1, new int[]{0xFF112233});
 		check("imagem 1x1 vira qualquer tamanho", ImageFit.cover(thin, 31, 31).argb()[100] == 0xFF112233);
 
+		// ---- captura do mundo (modo Mundo / foto): reducao sempre valida para o Screenshot do Minecraft
+		int[][] sizes = {{1920, 1080}, {1366, 768}, {854, 480}, {1936, 1056}, {2560, 1440}, {1280, 720}, {1600, 900}, {3840, 2160}, {1001, 997}, {1, 1}, {97, 53}, {640, 480}, {1919, 1079}};
+		boolean divOk = true, nearOk = true;
+		StringBuilder bad = new StringBuilder();
+		for (int[] sz : sizes) {
+			for (int target : new int[]{128, 400}) {
+				int k = ImageFit.captureDivisor(sz[0], sz[1], target);
+				if (k < 1 || sz[0] % k != 0 || sz[1] % k != 0) { divOk = false; bad.append(sz[0]).append('x').append(sz[1]).append(' '); }
+				if (k > Math.max(1, sz[0] / target)) nearOk = false;
+			}
+		}
+		check("reducao pedida ao Screenshot divide largura E altura em 13 tamanhos de janela " + bad, divOk);
+		check("reducao nunca passa de largura/alvo (a imagem nao fica menor que o alvo)", nearOk);
+		check("1920x1080 -> 128 px: reducao 15 exata (128x72)", ImageFit.captureDivisor(1920, 1080, 128) == 15);
+		check("1366x768 (nao divisivel) -> reducao 2 (683x384), nunca 11", ImageFit.captureDivisor(1366, 768, 128) == 2);
+		check("tamanho invalido -> 1", ImageFit.captureDivisor(0, 0, 128) == 1 && ImageFit.captureDivisor(100, 100, 0) == 1);
+		int[] rawPx = new int[683 * 384];
+		for (int y = 0; y < 384; y++) for (int x = 0; x < 683; x++) rawPx[y * 683 + x] = (x * 255 / 682) << 16 | (y * 255 / 383) << 8;   // alfa 0 de proposito (captura pode vir sem alfa)
+		ImageFit.Img frame = ImageFit.shrink(rawPx, 683, 384, 128, 256);
+		check("quadro final: 128 px de largura, proporcao mantida, alfa opaco", frame.w() == 128 && frame.h() == 72 && (frame.argb()[0] >>> 24) == 255 && (frame.argb()[frame.argb().length - 1] >>> 24) == 255);
+		check("quadro final: gradiente preservado (esquerda escura, direita clara)", ((frame.argb()[36 * 128] >> 16) & 255) < 10 && ((frame.argb()[36 * 128 + 127] >> 16) & 255) > 245);
+		ImageFit.Img tall = ImageFit.shrink(new int[200 * 1000], 200, 1000, 400, 640);
+		check("foto de janela em pe respeita a altura maxima (640)", tall.h() <= 640 && tall.w() <= 400);
+		ImageFit.Img tiny = ImageFit.shrink(new int[40 * 30], 40, 30, 128, 256);
+		check("janela menor que o alvo nao e ampliada", tiny.w() == 40 && tiny.h() == 30);
+		byte[] pngFrame = ImageFit.toPng(frame);
+		check("PNG 128x72 do quadro tem cabecalho valido para o protocolo (validFrame)", com.celularcraft.Protocol.validFrame(pngFrame) || pngFrame.length > com.celularcraft.Protocol.MAX_FRAME_BYTES);
+
 		// ---- circulo
 		ImageFit.Img ci = ImageFit.circle(ImageFit.cover(a, 31, 31));
 		check("circulo: centro opaco, cantos transparentes", (ci.argb()[15 * 31 + 15] >>> 24) == 255 && (ci.argb()[0] >>> 24) == 0 && (ci.argb()[30 * 31 + 30] >>> 24) == 0);

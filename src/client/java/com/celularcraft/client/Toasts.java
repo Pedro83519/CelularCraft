@@ -28,6 +28,7 @@ public final class Toasts {
 
 	public static void reset() {
 		LIST.clear();
+		HandNotice.clear();
 	}
 
 	public static void render(GuiGraphics g, Font font, int screenW) {
@@ -92,7 +93,9 @@ public final class Toasts {
 			if (m.has("ph")) body = "Enviou uma foto";
 			else if (m.has("a") && m.get("a").getAsInt() > 0) body = "Enviou um audio";
 			else body = m.has("t") ? m.get("t").getAsString() : "";
-			push(c.has("name") ? c.get("name").getAsString() : "Mensagem", body);
+			String who = c.has("name") ? c.get("name").getAsString() : "Mensagem";
+			push(who, body);
+			HandNotice.set(who, body, System.currentTimeMillis());
 		}
 	}
 
