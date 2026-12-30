@@ -577,7 +577,7 @@ public class PhoneScreen extends Screen {
 		apps.add(new AppDef("Config.", "gear", 0xFF8E8E93, Page.SETTINGS, 0));
 		List<AppDef> dock = new ArrayList<>();
 		dock.add(new AppDef("Mensagens", "message", 0xFF3B82F6, Page.MESSAGES, ClientState.totalUnread()));
-		if (!local) dock.add(new AppDef("Chamadas", "phone", 0xFF34C759, Page.CALLS, ClientState.missedCalls()));
+		dock.add(new AppDef("Chamadas", "phone", 0xFF34C759, Page.CALLS, ClientState.missedCalls()));
 		dock.add(new AppDef("Camera", "camera", 0xFF2B2E38, Page.CAMERA, 0));
 		dock.add(new AppDef("Galeria", "image", 0xFFFF5C8A, Page.GALLERY, 0));
 
@@ -754,10 +754,8 @@ public class PhoneScreen extends Screen {
 		textC(clip(convTitle, cw - 90), hc, py + 36, t.text());
 		if (dm) {
 			iconBtn(ClientState.muted(other) ? "bell_off" : "bell", cx0 + 28, py + 27, 16, t.surface2(), t.light(), () -> muteContact(other));
-			if (!ClientState.isLocal()) {
-				iconBtn("phone", cx1 - 8, py + 27, 16, GREEN, false, () -> startCall(other, false));
-				iconBtn("video", cx1 - 26, py + 27, 16, t.accent(), false, () -> startCall(other, true));
-			}
+			iconBtn("phone", cx1 - 8, py + 27, 16, GREEN, false, () -> startCall(other, false));
+			iconBtn("video", cx1 - 26, py + 27, 16, t.accent(), false, () -> startCall(other, true));
 		} else {
 			button("Sair", cx1 - 26, py + 20, 26, 14, t.surface2(), t.text(), () -> {
 				JsonObject o = new JsonObject();
@@ -1005,7 +1003,7 @@ public class PhoneScreen extends Screen {
 				nx += 11;
 			}
 			iconBtn("message", cx1 - 54, ry + 12, 16, t.surface2(), t.light(), () -> openChat(CelularCraft.dmId(ClientState.me(), id), name));
-			if (on && mod && !busy && !dnd && !ClientState.isLocal()) {
+			if (on && mod && !busy && !dnd) {
 				iconBtn("phone", cx1 - 36, ry + 12, 16, GREEN, false, () -> startCall(id, false));
 				iconBtn("video", cx1 - 18, ry + 12, 16, t.accent(), false, () -> startCall(id, true));
 			}
@@ -1319,7 +1317,8 @@ public class PhoneScreen extends Screen {
 		clientToggle("Celular 3D na mao", ClientConfig.hand3d, y, () -> ClientConfig.hand3d = !ClientConfig.hand3d);
 		clientToggle("Efeitos na tela 3D", ClientConfig.screenFx, y + st, () -> ClientConfig.screenFx = !ClientConfig.screenFx);
 		clientToggle("Botao fechar rapido", ClientConfig.quickClose, y + 2 * st, () -> ClientConfig.quickClose = !ClientConfig.quickClose);
-		clientToggle("Videochamada: avatar", ClientConfig.selfieCam, y + 3 * st, () -> ClientConfig.selfieCam = !ClientConfig.selfieCam);
+		stepper("Vista na chamada", ClientConfig.callView + "a pessoa", y + 3 * st + 1,
+			() -> ClientConfig.callView = Math.max(1, ClientConfig.callView - 1), () -> ClientConfig.callView = Math.min(3, ClientConfig.callView + 1));
 		stepper("Tamanho", ClientConfig.phoneScale + "%", y + 4 * st + 2,
 			() -> ClientConfig.phoneScale = Math.max(70, ClientConfig.phoneScale - 10), () -> ClientConfig.phoneScale = Math.min(130, ClientConfig.phoneScale + 10));
 		stepper("Posicao: lado", String.valueOf(ClientConfig.phoneOffX), y + 5 * st + 4,
@@ -1417,6 +1416,8 @@ public class PhoneScreen extends Screen {
 		boolean pcam = call.get("pcam").getAsBoolean();
 		int cx = (cx0 + cx1) / 2;
 		boolean activeVideo = video && s.equals("active");
+		final int view = PhoneVideo.myView();           // como EU vejo o outro
+		final int theirs = PhoneVideo.theirView(call);   // como o outro quer me ver
 
 		// chamada de video ativa: imagem ao vivo do outro jogador ocupa a tela
 		int infoY = 0;
@@ -1426,8 +1427,13 @@ public class PhoneScreen extends Screen {
 			int fx = px + 3, fw = PW - 6;
 			op((g, mx, my) -> {
 				Draw.rrect(g, fx, fy, fw, fh, 0xFF05080C);
-				// quadros do mundo (se o outro lado esta no modo Mundo) ou o personagem dele de frente (avatar, padrao)
-				boolean live = pcam && (PhoneVideo.draw(g, fx, fy, fw, fh) || PhoneAvatar.draw(g, uuid, who, fx, fy + 18, fx + fw, fy + fh, true, mx, my));
+				// a vista e escolhida por QUEM ASSISTE (1a: quadros do mundo dele; 2a: personagem de costas; 3a: de frente)
+				boolean live = false, world = false;
+				if (pcam) {
+					if (view == 1) world = live = PhoneVideo.draw(g, fx, fy, fw, fh);
+					if (!live) live = PhoneAvatar.draw(g, uuid, who, fx, fy + 18, fx + fw, fy + fh, true, mx, my, view == 2);
+					if (view == 1 && !world && live) g.drawString(font, "Aguardando a visao do mundo...", fx + 5, fy + 21, 0xFFB8C2CC, false);
+				}
 				if (!live) {
 					int r = Math.max(14, Math.min(24, (fh - 36) / 2));
 					Draw.avatar(g, font, uuid, who, cx, fy + fh / 2 - 6, r, 0x33FFFFFF);
@@ -1441,27 +1447,28 @@ public class PhoneScreen extends Screen {
 				int dur = call.get("dur").getAsInt() + (int) ((System.currentTimeMillis() - ClientState.receivedAt) / 1000);
 				String tm = fmtSec(dur);
 				g.drawString(font, tm, fx + fw - 5 - font.width(tm), fy + 5, 0xFFDDDDDD, false);
-				// sua miniatura (como na tela de FaceTime): o seu personagem de frente, no modo avatar
-				if (cam && ClientConfig.selfieCam) {
+				// sua miniatura (como na tela de FaceTime): o seu personagem como o outro lado escolheu me ver (costas ou frente)
+				if (cam && theirs != 1) {
 					int pw = 34, pH = 50, pxx = fx + fw - pw - 4, pyy = fy + 22;
 					g.fill(pxx - 1, pyy - 1, pxx + pw + 1, pyy + pH + 1, 0xFFFFFFFF);
 					g.fill(pxx, pyy, pxx + pw, pyy + pH, 0xFF0E141C);
-					PhoneAvatar.draw(g, ClientState.me(), "", pxx, pyy, pxx + pw, pyy + pH, true, mx, my);
+					PhoneAvatar.draw(g, ClientState.me(), "", pxx, pyy, pxx + pw, pyy + pH, true, mx, my, theirs == 2);
 				}
 				// indicador de privacidade
 				if (cam) {
 					if ((System.currentTimeMillis() / 600) % 2 == 0) Draw.circle(g, fx + 7, fy + fh - 8, 3, RED);
-					g.drawString(font, PhoneVideo.failed() ? clip("Captura falhou: " + PhoneVideo.error(), fw - 22) : (ClientConfig.selfieCam ? "AO VIVO: seu avatar" : "AO VIVO: sua tela"), fx + 14, fy + fh - 12, 0xFFFFFFFF, false);
+					g.drawString(font, PhoneVideo.failed() ? clip("Captura falhou: " + PhoneVideo.error(), fw - 22) : (theirs == 1 ? "AO VIVO: sua tela" : theirs == 2 ? "AO VIVO: voce de costas" : "AO VIVO: voce de frente"), fx + 14, fy + fh - 12, 0xFFFFFFFF, false);
 				} else {
 					g.drawString(font, "Ligue a camera: o outro lado ve voce", fx + 4, fy + fh - 12, 0xAAFFFFFF, false);
 				}
 			});
-			// modo da camera: avatar (o outro lado ve seu personagem de frente; voce segue em 1a pessoa) ou mundo (envia a sua visao)
-			button(ClientConfig.selfieCam ? "Avatar" : "Mundo", fx + fw - 40, fy + fh - 16, 36, 12, 0x88000000, WHITE, () -> {
-				ClientConfig.selfieCam = !ClientConfig.selfieCam;
+			// vista: escolhida por quem assiste; nao muda a camera de ninguem (so o que e desenhado nesta tela)
+			button(view + "a pessoa", fx + fw - 56, fy + fh - 16, 52, 12, 0x88000000, WHITE, () -> {
+				ClientConfig.callView = PhoneVideo.nextView(view, ServerSupport.status() == ServerSupport.Status.SUPPORTED);
 				ClientConfig.save();
 				rebuildWidgets();
 			});
+			if (ClientConfig.callView == 1 && view != 1) op((g, mx, my) -> g.drawString(font, "1a pessoa exige o plugin no servidor", fx + 5, fy + 21, 0xFFFFC857, false));
 		} else {
 			int ay = py + 74;
 			circle(cx, ay, 42, 0x18FFFFFF);
@@ -2091,7 +2098,7 @@ public class PhoneScreen extends Screen {
 			y += 14;
 		}
 		// acoes (ancoradas embaixo)
-		boolean canCall = on && mod && !busy && !dnd && sup && !blk;
+		boolean canCall = on && mod && !busy && !dnd && (sup || ClientState.isLocal()) && !blk;
 		int row2 = y1 - 18, row1 = y1 - 40;
 		int bw = (cw - 4) / 2;
 		boolean canBlock = sup;

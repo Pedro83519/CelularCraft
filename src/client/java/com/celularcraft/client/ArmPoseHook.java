@@ -28,10 +28,28 @@ public final class ArmPoseHook {
 	/** Entidades desenhadas no GUI (janela da videochamada) com o braco esquerdo levantado: id -> instante (ms) ate quando vale. */
 	private static final Map<Integer, Long> FORCED = new HashMap<>();
 
+	/** Entidades desenhadas no GUI DE COSTAS (2a pessoa): id -> instante ate quando vale. */
+	private static final Map<Integer, Long> BACK = new HashMap<>();
+
 	/** Pede o braco levantado (pose de uso do celular) para a entidade com este id nos proximos ~300 ms (o desenho no GUI e adiado ate o fim do quadro). */
 	public static void force(int entityId) {
-		FORCED.put(entityId, System.currentTimeMillis() + 300);
+		force(entityId, false);
+	}
+
+	/** Igual a {@link #force(int)}; com back=true o boneco tambem e girado 180 graus (visto de costas) so enquanto desenhado no GUI. */
+	public static void force(int entityId, boolean back) {
+		long until = System.currentTimeMillis() + 300;
+		FORCED.put(entityId, until);
+		if (back) BACK.put(entityId, until);
+		else BACK.remove(entityId);
 		if (FORCED.size() > 16) FORCED.entrySet().removeIf(en -> en.getValue() < System.currentTimeMillis());
+		if (BACK.size() > 16) BACK.entrySet().removeIf(en -> en.getValue() < System.currentTimeMillis());
+	}
+
+	/** O boneco desta entidade deve ser girado 180 graus agora? */
+	static boolean backForced(int entityId) {
+		Long until = BACK.get(entityId);
+		return until != null && until >= System.currentTimeMillis() && forced(entityId);
 	}
 
 	private static boolean forced(int entityId) {
@@ -55,6 +73,8 @@ public final class ArmPoseHook {
 			float k;
 			if (forced(as.id)) {
 				k = 1f;
+				// 2a pessoa: gira o modelo inteiro (a raiz) 180 graus. A pose e refeita do zero a cada quadro, entao nao acumula.
+				if (backForced(as.id) && model instanceof net.minecraft.client.model.Model m) m.root().yRot = (float) Math.PI;
 			} else {
 				Entity e = mc.level.getEntity(as.id);
 				if (!(e instanceof AbstractClientPlayer p)) return;
@@ -76,6 +96,7 @@ public final class ArmPoseHook {
 
 	public static void reset() {
 		FORCED.clear();
+		BACK.clear();
 		HITS.clear();
 		lastModel = null;
 		lastState = null;

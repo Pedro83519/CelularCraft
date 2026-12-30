@@ -115,5 +115,22 @@ Extraia por cima de um repositorio 3.2.0-rev4 limpo; nenhum arquivo foi removido
 - **Teclas novas (Controles > CelularCraft, remapeaveis):** **Y atende** e **U recusa/cancela/desliga**, com o celular na mao e sem nenhuma tela aberta. Para mutar, camera, mensagens etc. continue usando P (tela cheia).
 - **Mensagens na tela da mao:** mensagem nova mostra uma faixa no topo da tela do celular (remetente + previa) por 5 s, respeitando Notificacoes / Nao perturbar / silenciados (a mesma regra dos avisos). Alem disso a tela da mao continua espelhando o ultimo aplicativo aberto (lista de conversas, conversa, chamadas...).
 - **Mundo + celular visivel:** no modo Mundo da videochamada o braco e o celular em 1a pessoa deixam de ser desenhados apenas no quadro que sera capturado (1 quadro a cada ~250 ms), para o outro lado nao ver o seu celular na frente. Efeito colateral possivel: leve piscar do celular na sua vista (nao testado no jogo).
-- **Testado (stubs):** 16 verificacoes novas (aviso de mensagem e expiracao, botoes e cronometro da tela de chamada, textos longos/vazios, faixa em varias telas); `run.sh` 435 ok. **NAO testado no jogo:** subida automatica, teclas Y/U, brilho da tela, piscar no modo Mundo, aparencia real da tela 3D.
+- **Testado (stubs):** 16 verificacoes novas (aviso de mensagem e expiracao, botoes e cronometro da tela de chamada, textos longos/vazios, faixa em varias telas); `run.sh` 507 ok. **NAO testado no jogo:** subida automatica, teclas Y/U, brilho da tela, piscar no modo Mundo, aparencia real da tela 3D.
 - **Limite:** o celular da mao continua so mostrando (nao da pra clicar nele); para interagir use P.
+
+## 13. rev9 - mensagens no celular, chamadas sem plugin, vistas 1a/2a/3a
+
+**Mensagens.** No modo sem plugin, mensagens privadas deixam de aparecer no chat e passam a aparecer no celular (banner na tela da mao + aviso no canto): o vanilla
+(`commands.message.display.*`) e os formatos de plugins (`[Fulano -> eu] texto`, `X whispers to you:`, `From/To`, `De/Para`) via `WhisperParser`. Para nao engolir chat comum,
+formatos de texto so sao consumidos se o remetente for um jogador conhecido; o eco do que voce enviou so some ate 5 s depois do envio. Mensagens de plugin cujo formato nao e reconhecido continuam no chat.
+
+**Chamadas sem plugin.** `LocalCall` (maquina de estados pura) + codigos em `/msg` (ver `PROTOCOLO.md`). Funciona: tocar, atender, recusar, ocupado, 30 s sem resposta, desligar, historico (so em memoria),
+camera liga/desliga, videochamada com o personagem (2a/3a pessoa). **NAO funciona sem o servidor: audio privado da chamada** (os canais do Simple Voice Chat so podem ser criados pelo lado do servidor);
+use o proximo/grupo do Simple Voice Chat. Quem nao tem o mod ve o codigo no chat (aviso unico ao ligar). Limite: 6 codigos a cada 10 s.
+
+**Vistas.** A vista e escolhida por quem assiste (botao na chamada ou Tela 3D > "Vista na chamada"): 1a = mundo de quem esta sendo mostrado (quadros, so com o plugin; o servidor so retransmite se o destinatario escolheu 1),
+2a = personagem de costas (modelo girado 180 graus no `ArmPoseHook`, so enquanto desenhado na tela), 3a = de frente (padrao). A camera de quem esta sendo mostrado nunca e trocada. Sem plugin a 1a pessoa e pulada.
+O antigo ajuste `selfieCam` do `client.json` e migrado (avatar -> 3a, mundo -> 1a).
+
+**Testado (stubs):** 72 verificacoes novas (parser, maquina de estados, `LocalPhone`, vistas, `pview`/quadros no servidor); `run.sh` 507 ok. **NAO testado no jogo:** a aparencia do personagem de costas
+(depende do `Model.root().yRot` no `HumanoidModelMixin`), `/msg` em servidores reais, formatos de plugins que nao estejam na lista, e qualquer coisa de audio.

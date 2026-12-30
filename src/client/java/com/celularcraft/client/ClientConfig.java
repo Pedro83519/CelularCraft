@@ -22,8 +22,12 @@ public final class ClientConfig {
 	public static boolean screenFx = true;
 	/** Mostrar o botao de fechar rapido no canto do celular. */
 	public static boolean quickClose = true;
-	/** Videochamada com a camera ligada: true = avatar (o outro lado ve o seu personagem de frente; nenhuma imagem e enviada); false = envia a imagem do mundo na sua visao. */
-	public static boolean selfieCam = true;
+	/**
+	 * Como EU quero ver o outro numa videochamada (escolha de quem assiste; a camera de quem esta sendo mostrado nunca muda):
+	 * 1 = primeira pessoa (a visao do mundo dele, so com o plugin no servidor), 2 = segunda (o personagem de costas),
+	 * 3 = terceira (o personagem de frente, padrao).
+	 */
+	public static int callView = 3;
 	/** Atraso do temporizador da camera em segundos (0 = foto imediata). */
 	public static int cameraTimer = 0;
 
@@ -47,7 +51,8 @@ public final class ClientConfig {
 			if (o.has("phoneOffY")) phoneOffY = Math.max(-10, Math.min(10, o.get("phoneOffY").getAsInt()));
 			if (o.has("screenFx")) screenFx = o.get("screenFx").getAsBoolean();
 			if (o.has("quickClose")) quickClose = o.get("quickClose").getAsBoolean();
-			if (o.has("selfieCam")) selfieCam = o.get("selfieCam").getAsBoolean();
+			if (o.has("callView")) callView = Math.max(1, Math.min(3, o.get("callView").getAsInt()));
+			else if (o.has("selfieCam")) callView = o.get("selfieCam").getAsBoolean() ? 3 : 1;   // arquivo antigo: avatar -> 3a, mundo -> 1a
 			if (o.has("cameraTimer")) cameraTimer = Math.max(0, Math.min(10, o.get("cameraTimer").getAsInt()));
 		} catch (Exception e) {
 			CelularCraft.LOGGER.warn("Nao foi possivel ler client.json; usando padroes", e);
@@ -66,7 +71,7 @@ public final class ClientConfig {
 			o.addProperty("phoneOffY", phoneOffY);
 			o.addProperty("screenFx", screenFx);
 			o.addProperty("quickClose", quickClose);
-			o.addProperty("selfieCam", selfieCam);
+			o.addProperty("callView", callView);
 			Files.writeString(f, new Gson().toJson(o));
 		} catch (Exception e) {
 			CelularCraft.LOGGER.warn("Nao foi possivel salvar client.json", e);

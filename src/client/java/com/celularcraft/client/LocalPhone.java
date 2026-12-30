@@ -43,6 +43,11 @@ public final class LocalPhone {
 	private static Store store;
 	private static Srv srv;
 	private static long lastSend;
+	private static String lastTarget = "";
+	private static LocalCall call;
+	private static boolean warnedWire;
+	/** Instantes dos ultimos codigos de chamada enviados (limite: 6 a cada 10 s, para nao inundar o chat do servidor). */
+	private static final java.util.ArrayDeque<Long> WIRE = new java.util.ArrayDeque<>();
 
 	/** Modo LOCAL ativo? Decidido por {@link ServerSupport} (nao por um canSend() solto no momento da acao). */
 	public static boolean active() {
@@ -59,6 +64,68 @@ public final class LocalPhone {
 	public static void reset() {
 		store = null;
 		srv = null;
+		call = null;
+		lastTarget = "";
+		warnedWire = false;
+		WIRE.clear();
+	}
+
+	private static LocalCall call() {
+		if (call == null) call = new LocalCall(new LocalCall.Out() {
+			@Override
+			public void whisper(String peer, String code) {
+				sendWire(peer, code);
+			}
+
+			@Override
+			public void notice(String text) {
+				Toasts.push("Chamada", text);
+				HandNotice.set("Chamada", text, System.currentTimeMillis());
+			}
+		});
+		return call;
+	}
+
+	/** Envia o codigo de chamada como /msg (com limite de frequencia). */
+	private static void sendWire(String peer, String code) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.getConnection() == null || peer == null || !peer.matches("[A-Za-z0-9_.]{1,17}")) return;
+		long now = System.currentTimeMillis();
+		while (!WIRE.isEmpty() && now - WIRE.peekFirst() > 10_000) WIRE.pollFirst();
+		if (WIRE.size() >= 6) return;
+		WIRE.addLast(now);
+		lastSend = now;
+		lastTarget = peer;
+		mc.getConnection().sendCommand("msg " + peer + " " + code);
+	}
+
+	private static boolean known(Minecraft mc, String name) {
+		if (name == null || name.isBlank()) return false;
+		try {
+			if (mc.getConnection().getSuggestionsProvider().getOnlinePlayerNames().contains(name)) return true;
+		} catch (Exception ignored) {
+		}
+		return srv != null && srv.names.contains(name);
+	}
+
+	/** Todo tick do cliente: a chamada que toca ha 30 s ou cujo outro lado saiu do servidor termina. */
+	public static void tick(Minecraft mc) {
+		if (call == null || mc.player == null || mc.getConnection() == null || !active()) return;
+		long now = System.currentTimeMillis();
+		boolean changed = call.tick(now);
+		if (!changed && call.inCall()) {
+			boolean online = true;
+			try {
+				online = mc.getConnection().getSuggestionsProvider().getOnlinePlayerNames().contains(call.peer());
+			} catch (Exception ignored) {
+			}
+			if (!online) {
+				Toasts.push("Chamada", call.peer() + " saiu do servidor");
+				call.drop(now);
+				changed = true;
+			}
+		}
+		if (changed) push(mc);
 	}
 
 	private static Path file() {
@@ -135,12 +202,30 @@ public final class LocalPhone {
 			case "profile" -> setProfile(o);
 			case "mutec" -> muteContact(o.has("id") ? o.get("id").getAsString() : "");
 			case "msg" -> sendMsg(mc, o.has("c") ? o.get("c").getAsString() : "", o.has("t") ? o.get("t").getAsString() : "");
+			case "call" -> dial(mc, o.has("to") ? o.get("to").getAsString() : "", o.has("v") && o.get("v").getAsBoolean());
+			case "accept" -> call().accept(System.currentTimeMillis());
+			case "end" -> call().end(System.currentTimeMillis());
+			case "mute" -> call().toggleMute();
+			case "cam" -> call().toggleCam();
+			case "pview" -> { }   // a vista (2a/3a pessoa) e desenhada aqui, no cliente de quem assiste
 			default -> {
-				ServerSupport.notice("Chamadas, grupos e audios exigem o CelularCraft instalado no servidor");
+				ServerSupport.notice("Grupos e audios exigem o CelularCraft instalado no servidor");
 				return;
 			}
 		}
 		push(mc);
+	}
+
+	private static void dial(Minecraft mc, String to, boolean video) {
+		if (to.isBlank() || to.equals(me(mc))) return;
+		if (!known(mc, to)) {
+			Toasts.push("Chamada", to + " nao esta online");
+			return;
+		}
+		if (call().dial(to, video, System.currentTimeMillis()) && !warnedWire) {
+			warnedWire = true;
+			Toasts.push("Sem plugin", "Quem nao tem o mod ve um codigo no chat");
+		}
 	}
 
 	private static int clamp(int v, int lo, int hi) {
@@ -236,6 +321,7 @@ public final class LocalPhone {
 		String other = p[1].equals(me) ? p[2] : p[1];
 		if (!convId.equals(CelularCraft.dmId(me, other)) || other.isBlank() || other.equals(me)) return;
 		lastSend = System.currentTimeMillis();
+		lastTarget = other;
 		mc.getConnection().sendCommand("msg " + other + " " + text);
 		addMsg(conv(me, other), me, text);
 	}
@@ -245,26 +331,77 @@ public final class LocalPhone {
 	public static boolean onGameMessage(Component msg) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null || !active()) return false;
-		if (!(msg.getContents() instanceof TranslatableContents tc)) return false;
-		Object[] args = tc.getArgs();
-		if (args.length < 2) return false;
-		String key = tc.getKey();
-		if ("commands.message.display.incoming".equals(key)) {
-			load(mc);
-			String from = text(args[0]);
-			String body = text(args[1]);
-			if (from.isBlank()) return false;
-			addMsg(conv(me(mc), from), from, body);
+		load(mc);
+		String me = me(mc);
+		long now = System.currentTimeMillis();
+		boolean incoming;
+		String other, body;
+		boolean certain;   // formato do proprio Minecraft (traducao), nao um texto que parece mensagem
+		if (msg.getContents() instanceof TranslatableContents tc) {
+			Object[] args = tc.getArgs();
+			String key = tc.getKey();
+			if (args.length >= 2 && "commands.message.display.incoming".equals(key)) {
+				incoming = true;
+				other = WhisperParser.strip(text(args[0]));
+				body = text(args[1]);
+				certain = true;
+			} else if (args.length >= 2 && "commands.message.display.outgoing".equals(key)) {
+				incoming = false;
+				other = WhisperParser.strip(text(args[0]));
+				body = text(args[1]);
+				certain = true;
+			} else {
+				return false;
+			}
+		} else {
+			// plugins (Essentials etc.) enviam texto pronto: so conta se o formato for reconhecido E for de um jogador conhecido
+			WhisperParser.Parsed w = WhisperParser.parse(msg.getString(), me);
+			if (w == null) return false;
+			incoming = w.incoming();
+			other = w.other();
+			body = w.body();
+			certain = false;
+		}
+		if (other.isBlank() || other.equals(me)) return false;
+		LocalCall.Wire wire = LocalCall.decode(body);
+		if (!incoming) {
+			// eco do que EU enviei: esconde (o app ja mostra a mensagem / a chamada)
+			return wire != null || (now - lastSend < 5000 && (certain || other.equals(lastTarget)));
+		}
+		if (!certain && !known(mc, other)) return false;
+		if (wire != null) {
+			if (!known(mc, other)) return false;
 			PhoneData.Settings s = settings();
-			if (s.notif && !s.dnd && !s.muted.contains(from)) {
-				mc.player.displayClientMessage(Component.literal("Mensagem de " + from + ": " + body), true);
-				CelularCraftClient.playSfx(1, s.msgSound);
+			if (wire.kind() == LocalCall.Kind.RING && !call().inCall() && (s.dnd || s.muted.contains(other))) {
+				sendWire(other, LocalCall.encode(LocalCall.Kind.BUSY, false));
+				return true;
+			}
+			boolean wasIn = call().inCall();
+			call().onWire(other, wire, now);
+			if (!wasIn && call().inCall() && !call().active()) {
+				Toasts.push("Chamada de " + other, wire.flag() ? "Videochamada" : "Chamada de voz");
+				HandNotice.set(other, wire.flag() ? "Videochamada recebida" : "Chamada recebida", now);
+				if (s.ring && !s.dnd) CelularCraftClient.playSfx(0, s.tone);
+				push(mc);
+				// como no servidor com o mod: o celular da mao sobe sozinho; sem ele, abre a tela da chamada
+				if (mc.screen == null) {
+					if (PhoneHud.hand3dActive()) PhoneHud.out = true;
+					else mc.setScreen(PhoneHud.instance());
+				}
+				return true;
 			}
 			push(mc);
 			return true;
 		}
-		// eco do /msg enviado pelo celular: esconde (o app ja mostra a mensagem)
-		return "commands.message.display.outgoing".equals(key) && System.currentTimeMillis() - lastSend < 4000;
+		addMsg(conv(me, other), other, body);
+		PhoneData.Settings s = settings();
+		if (s.notif && !s.dnd && !s.muted.contains(other)) {
+			Toasts.push(other, body);
+			HandNotice.set(other, body, now);   // aparece na tela do celular da mao, nao no chat
+			CelularCraftClient.playSfx(1, s.msgSound);
+		}
+		push(mc);
+		return true;
 	}
 
 	private static String text(Object o) {
@@ -349,7 +486,11 @@ public final class LocalPhone {
 			convs.add(j);
 		}
 		root.add("convs", convs);
-		root.add("hist", new JsonArray());
+		root.add("hist", call == null ? new JsonArray() : call.histJson());
+		if (call != null) {
+			JsonObject cj = call.callJson(System.currentTimeMillis());
+			if (cj != null) root.add("call", cj);
+		}
 		return root;
 	}
 }

@@ -1,1 +1,1 @@
-package com.celularcraft.client; public class PhoneHud { public static int refreshes; public static void refresh(){refreshes++;} }
+package com.celularcraft.client; public class PhoneHud { public static int refreshes; public static boolean out; public static boolean hand3d=true; public static void refresh(){refreshes++;} public static boolean hand3dActive(){return hand3d;} public static Object instance(){return null;} }

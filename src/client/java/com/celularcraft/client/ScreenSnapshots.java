@@ -176,7 +176,7 @@ public final class ScreenSnapshots {
 				if (!standby) {
 					boolean local = m.local;
 					m.apps.add(new ScreenFace.App("message", 0xFF3B82F6, ClientState.totalUnread()));
-					if (!local) m.apps.add(new ScreenFace.App("phone", 0xFF34C759, ClientState.missedCalls()));
+					m.apps.add(new ScreenFace.App("phone", 0xFF34C759, ClientState.missedCalls()));
 					m.apps.add(new ScreenFace.App("user", 0xFFFF9F0A, 0));
 					if (!local) m.apps.add(new ScreenFace.App("group", 0xFFAF52DE, 0));
 					m.apps.add(new ScreenFace.App("camera", 0xFF2B2E38, 0));

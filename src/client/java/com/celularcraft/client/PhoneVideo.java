@@ -63,15 +63,46 @@ public final class PhoneVideo {
 		return lastError;
 	}
 
+	public static int myView() {
+		return CallView.effective(ClientConfig.callView, ServerSupport.status() == ServerSupport.Status.SUPPORTED && ServerSupport.hasFeature(Protocol.F_VIDEO));
+	}
+
+	public static int theirView(JsonObject c) {
+		return CallView.theirs(c);
+	}
+
+	public static int nextView(int cur, boolean serverFrames) {
+		return CallView.next(cur, serverFrames);
+	}
+
 	/**
-	 * Estou ENVIANDO quadros do mundo (modo "Mundo")? No modo padrao (avatar) nenhuma imagem e enviada: quem assiste desenha o
-	 * meu personagem de frente ({@link PhoneAvatar}) e eu continuo em primeira pessoa, sem trocar a camera do jogo.
+	 * Estou ENVIANDO quadros do mundo? So quando o outro lado escolheu a 1a pessoa para me ver: nas vistas 2 e 3 nenhuma imagem
+	 * e enviada (ele desenha o meu personagem) e eu continuo vendo o jogo normalmente. A minha camera do jogo nunca e trocada.
 	 */
 	public static boolean streaming() {
 		JsonObject c = ClientState.call();
 		return c != null && c.get("video").getAsBoolean() && "active".equals(c.get("s").getAsString())
-			&& c.get("cam").getAsBoolean() && !ClientConfig.selfieCam && !failed && ServerSupport.status() == ServerSupport.Status.SUPPORTED
+			&& c.get("cam").getAsBoolean() && theirView(c) == 1 && !failed && ServerSupport.status() == ServerSupport.Status.SUPPORTED
 			&& ServerSupport.hasFeature(Protocol.F_VIDEO);
+	}
+
+	private static long lastViewSent;
+
+	/** Mantem o servidor sabendo qual vista eu escolhi (envia de novo se divergir; no maximo 1 vez por segundo). */
+	private static void syncView(JsonObject c) {
+		if (ServerSupport.status() != ServerSupport.Status.SUPPORTED) return;
+		int want = myView();
+		int has = c.has("pview") && c.get("pview").isJsonPrimitive() ? c.get("pview").getAsInt() : 3;
+		long now = System.currentTimeMillis();
+		if (want == has || now - lastViewSent < 1000) return;
+		lastViewSent = now;
+		PhoneScreen.send("pview", viewJson(want));
+	}
+
+	static JsonObject viewJson(int v) {
+		JsonObject o = new JsonObject();
+		o.addProperty("v", v);
+		return o;
 	}
 
 	/**
@@ -89,6 +120,7 @@ public final class PhoneVideo {
 	public static void tick(Minecraft mc) {
 		JsonObject c = ClientState.call();
 		boolean activeVideo = c != null && c.get("video").getAsBoolean() && "active".equals(c.get("s").getAsString());
+		if (c != null && c.get("video").getAsBoolean()) syncView(c);
 		if (!activeVideo) {
 			clear();
 			failed = false;

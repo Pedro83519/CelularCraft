@@ -20,7 +20,7 @@ Os dois lados falam o protocolo `celularcraft:main` ([PROTOCOLO.md](PROTOCOLO.md
 > desenvolvimento nao alcanca `services.gradle.org`, os repositorios do Fabric/Mojang/PaperMC nem o Maven Central, entao
 > **`./gradlew build` nao foi executado em nenhum dos dois componentes**. Por isso **nao ha `.jar` do mod nem do plugin nesta entrega**: eles so devem existir
 > depois que o seu GitHub Actions (`.github/workflows/build.yml`, que agora compila os dois) terminar com sucesso.
-> O que foi feito: verificacao de sintaxe de todos os fontes, **435 verificacoes com stubs** (mais 16 do guarda de separacao com Gradle real) (`tools/harness`) da logica compartilhada
+> O que foi feito: verificacao de sintaxe de todos os fontes, **507 verificacoes com stubs** (mais 16 do guarda de separacao com Gradle real) (`tools/harness`) da logica compartilhada
 > (servidor, protocolo, cosmeticos, galeria, geometria) e uma checagem de tipos do plugin contra substitutos escritos a mao da API do Bukkit.
 > **Stubs nao provam compatibilidade com Minecraft, Fabric nem Paper reais.** Nao houve teste Fabric↔Paper real, nem chamada real com
 > Simple Voice Chat. Detalhes: `TESTES.md` e `RELATORIO-3.3.0.md`.

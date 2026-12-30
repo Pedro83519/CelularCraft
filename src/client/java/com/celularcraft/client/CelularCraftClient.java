@@ -165,6 +165,7 @@ public class CelularCraftClient implements ClientModInitializer {
 			while (hangupKey.consumeClick()) {
 				if (mc.player != null && mc.screen == null && hasCall) PhoneScreen.send("end", null);
 			}
+			LocalPhone.tick(mc);
 			PhoneCamera.tick(mc);
 			PhotoUpload.tick();
 			syncHold(mc);

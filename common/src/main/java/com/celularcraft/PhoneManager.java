@@ -46,10 +46,13 @@ public class PhoneManager {
 		long startTick, activeTick;
 		boolean muteCaller, muteCallee;
 		boolean camCaller = false, camCallee = false;   // a camera so liga por escolha do jogador
+		/** Como cada lado QUER VER o outro (1 = quadros do mundo dele, 2 = personagem de costas, 3 = de frente). Escolha de quem assiste. */
+		int viewCaller = 3, viewCallee = 3;
 
 		UUID other(UUID me) { return me.equals(caller) ? callee : caller; }
 		boolean isMuted(UUID me) { return me.equals(caller) ? muteCaller : muteCallee; }
 		boolean cam(UUID me) { return me.equals(caller) ? camCaller : camCallee; }
+		int view(UUID me) { return me.equals(caller) ? viewCaller : viewCallee; }
 	}
 
 	static class Rec {
@@ -374,6 +377,15 @@ public class PhoneManager {
 					refresh(c);
 				}
 			}
+			case "pview" -> {
+				// vista escolhida por QUEM ASSISTE: so a 1a pessoa faz o outro lado enviar quadros; a camera dele nunca e trocada
+				Call c = calls.get(me);
+				if (c != null && c.video && o.has("v") && o.get("v").isJsonPrimitive()) {
+					int v = Math.max(1, Math.min(3, intOf(o, "v")));
+					if (me.equals(c.caller)) c.viewCaller = v; else c.viewCallee = v;
+					refresh(c);
+				}
+			}
 			case "rec" -> startRec(p, str(o, "c"));
 			case "recstop" -> stopRec(p, true);
 			case "reccancel" -> stopRec(p, false);
@@ -396,6 +408,7 @@ public class PhoneManager {
 		UUID me = p.uuid();
 		Call c = calls.get(me);
 		if (c == null || !c.active || !c.video || !c.cam(me)) return;
+		if (c.view(c.other(me)) != 1) return;   // o outro lado nao quer a 1a pessoa: nenhum quadro do mundo e retransmitido
 		long now = System.currentTimeMillis();
 		Long last = lastFrame.get(me);
 		if (last != null && now - last < 100) return;
@@ -1139,6 +1152,8 @@ public class PhoneManager {
 			j.addProperty("mute", c.isMuted(me));
 			j.addProperty("cam", c.cam(me));
 			j.addProperty("pcam", c.cam(other));
+			j.addProperty("pview", c.view(me));    // como eu vejo o outro
+			j.addProperty("pv", c.view(other));    // como o outro quer me ver (1 = devo enviar quadros do mundo)
 			root.add("call", j);
 		}
 		Rec r = recs.get(me);

@@ -31,14 +31,24 @@ public final class PhoneAvatar {
 	private static final Map<UUID, RemotePlayer> FAKES = new HashMap<>();
 	private static ClientLevel fakesLevel;
 
-	/** Boneco para desenhar: o jogador real se ele esta carregado no mundo, senao um boneco local com a skin da lista de jogadores. */
-	static LivingEntity entityFor(Minecraft mc, String uuid, String name) {
-		if (mc.level == null) return null;
+	/**
+	 * Boneco para desenhar: o jogador real se ele esta carregado no mundo, senao um boneco local com a skin da lista de jogadores.
+	 * `key` e o UUID (servidor com o mod) ou o NOME do jogador (modo sem plugin, onde so se conhece o nome).
+	 */
+	static LivingEntity entityFor(Minecraft mc, String key, String name) {
+		if (mc.level == null || key == null) return null;
 		UUID id;
+		GameProfile profile = null;
 		try {
-			id = UUID.fromString(uuid);
+			id = UUID.fromString(key);
 		} catch (IllegalArgumentException e) {
-			return null;
+			if (!key.matches("[A-Za-z0-9_.]{1,17}")) return null;
+			if (mc.player != null && mc.player.getName().getString().equals(key)) return mc.player;
+			for (Player p : mc.level.players()) if (!p.isRemoved() && p.getName().getString().equals(key)) return p;
+			var info = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(key);
+			if (info == null) return null;
+			profile = info.getProfile();
+			id = UUID.nameUUIDFromBytes(("n:" + key).getBytes(java.nio.charset.StandardCharsets.UTF_8));
 		}
 		if (mc.player != null && id.equals(mc.player.getUUID())) return mc.player;
 		Player real = mc.level.getPlayerByUUID(id);
@@ -50,7 +60,8 @@ public final class PhoneAvatar {
 		RemotePlayer fake = FAKES.get(id);
 		if (fake == null) {
 			if (FAKES.size() >= 4) FAKES.clear();
-			fake = new RemotePlayer(mc.level, new GameProfile(id, name == null || name.isEmpty() ? "?" : name));
+			if (profile == null) profile = new GameProfile(id, name == null || name.isEmpty() ? "?" : name);
+			fake = new RemotePlayer(mc.level, profile);
 			FAKES.put(id, fake);
 		}
 		return fake;
@@ -62,15 +73,25 @@ public final class PhoneAvatar {
 	 * @return false se nao foi possivel (sem mundo / uuid invalido / erro): quem chama mostra o avatar plano.
 	 */
 	public static boolean draw(GuiGraphics g, String uuid, String name, int x0, int y0, int x1, int y1, boolean phone, int mouseX, int mouseY) {
+		return draw(g, uuid, name, x0, y0, x1, y1, phone, mouseX, mouseY, false);
+	}
+
+	/**
+	 * @param back true = 2a pessoa: o personagem visto de COSTAS (sem o celular 2D; o braco levantado aparece de lado). Quem assiste
+	 *             escolhe; a camera de quem esta sendo mostrado nao muda.
+	 */
+	public static boolean draw(GuiGraphics g, String uuid, String name, int x0, int y0, int x1, int y1, boolean phone, int mouseX, int mouseY, boolean back) {
 		try {
 			Minecraft mc = Minecraft.getInstance();
 			LivingEntity e = entityFor(mc, uuid, name);
 			if (e == null) return false;
 			int w = x1 - x0, h = y1 - y0;
 			int scale = Math.max(8, Math.min(Math.round(h * 0.80f / 1.8f), Math.round(w * 0.80f / 0.9f)));
-			ArmPoseHook.force(e.getId());
-			InventoryScreen.renderEntityInInventoryFollowsMouse(g, x0, y0, x1, y1, scale, 0.0625f, mouseX, mouseY, e);
-			if (phone) drawPhone(g, (x0 + x1) / 2f + HAND_DX * scale, (y0 + y1) / 2f + HAND_DY * scale, scale);
+			ArmPoseHook.force(e.getId(), back);
+			// de costas a cabeca olharia para o lado oposto ao mouse: espelha o mouse para ela seguir o cursor
+			int mx = back ? x0 + x1 - mouseX : mouseX;
+			InventoryScreen.renderEntityInInventoryFollowsMouse(g, x0, y0, x1, y1, scale, 0.0625f, mx, mouseY, e);
+			if (phone && !back) drawPhone(g, (x0 + x1) / 2f + HAND_DX * scale, (y0 + y1) / 2f + HAND_DY * scale, scale);
 			return true;
 		} catch (Throwable t) {
 			if (!warned) {

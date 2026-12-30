@@ -36,9 +36,20 @@ Todo payload e um **quadro**: `u8 tipo` + corpo. Inteiros em **big-endian**; `UT
 | HELD_S2C | 0x17 | S→C | `UTF uuid` + `u8` (1 = sacou, 0 = guardou o celular) |
 | FRAG | 0x1F | S→C | `u16 idMsg, u16 indice, u16 total` + ate 30000 bytes |
 
-Os comandos JSON (`"a"`: `sync`, `set`, `msg`, `grp`, `leave`, `mutec`, `call`, `accept`, `end`, `mute`, `cam`, `rec`, `recstop`,
+Os comandos JSON (`"a"`: `sync`, `set`, `msg`, `grp`, `leave`, `mutec`, `call`, `accept`, `end`, `mute`, `cam`, `pview`, `rec`, `recstop`,
 `reccancel`, `play`, `hold`, `profile`, `block`, `pstart`, `pget`, `pdel`, `loc`, `card`) sao validados
 campo a campo pelo servidor (`PhoneManager`); o estado enviado ao cliente traz tambem `catd` (resumo do catalogo, 12 hex).
+
+### Vista da videochamada (rev9)
+`{"a":"pview","v":1|2|3}`: quem ASSISTE escolhe como quer ver o outro (1 = quadros do mundo dele, 2 = personagem de costas, 3 = de frente; padrao 3;
+valores fora da faixa sao limitados). O estado `call` traz `pview` (como eu vejo o outro) e `pv` (como o outro quer me ver). O servidor so retransmite
+`FRAME_C2S` -> `FRAME_S2C` quando o destinatario escolheu 1; nas vistas 2 e 3 nenhum quadro e enviado (o destinatario desenha o personagem no proprio
+cliente) e a camera de quem esta sendo mostrado nunca e trocada.
+
+### Modo sem plugin (rev9, so no cliente)
+Sem o plugin/mod no servidor nao ha canal `celularcraft:main`. As chamadas usam `/msg` com codigos curtos que o cliente de quem recebe esconde do chat:
+`CC1:R:0|1` (tocar; 1 = video), `CC1:A` (atender), `CC1:E` (encerrar/recusar/cancelar), `CC1:B` (ocupado), `CC1:C:0|1` (camera). Tocar por mais de 30 s
+cancela. Sem o mod, o destinatario ve o codigo no chat. NAO ha audio privado nem quadros do mundo nesse modo.
 
 ## 3. Recursos (bits de HELLO / WELCOME)
 | Bit | Nome | Significado |

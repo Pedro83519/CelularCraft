@@ -136,6 +136,18 @@ public class Harness {
 		send(B, "{\"a\":\"cam\"}");
 		check("estado: A ve pcam=true", lastState(A).getAsJsonObject("call").get("pcam").getAsBoolean());
 		H.frame(B, png(96, 54));
+		check("vista padrao (3a pessoa): nenhum quadro do mundo e retransmitido, B continua com a camera dele",
+			count(A, Ev.Frame.class) == before && lastState(A).getAsJsonObject("call").get("pview").getAsInt() == 3 && lastState(B).getAsJsonObject("call").get("pv").getAsInt() == 3);
+		send(A, "{\"a\":\"pview\",\"v\":2}");
+		H.frame(B, png(96, 54));
+		check("2a pessoa (costas): continua sem quadros; B ve pv=2 (desenha avatar de costas em A)", count(A, Ev.Frame.class) == before
+			&& lastState(B).getAsJsonObject("call").get("pv").getAsInt() == 2 && lastState(A).getAsJsonObject("call").get("pview").getAsInt() == 2);
+		send(A, "{\"a\":\"pview\",\"v\":99}");
+		check("vista fora de 1..3 e limitada", lastState(A).getAsJsonObject("call").get("pview").getAsInt() == 3);
+		send(A, "{\"a\":\"pview\",\"v\":1}");
+		check("A escolheu 1a pessoa: B recebe pv=1 (deve enviar quadros)", lastState(B).getAsJsonObject("call").get("pv").getAsInt() == 1);
+		check("a escolha de A nao altera o que B ve de A (pview de B continua 3)", lastState(B).getAsJsonObject("call").get("pview").getAsInt() == 3 && lastState(A).getAsJsonObject("call").get("pv").getAsInt() == 3);
+		H.frame(B, png(96, 54));
 		check("quadro de B chega em A", count(A, Ev.Frame.class) == before + 1);
 		H.frame(B, png(96, 54));
 		check("limite de taxa (<100 ms) descarta", count(A, Ev.Frame.class) == before + 1);
@@ -364,14 +376,15 @@ public class Harness {
 		check("/msg recebido e consumido (nao polui o chat)", LocalPhone.onGameMessage(in));
 		check("conversa criada com a mensagem", ClientState.state.getAsJsonArray("convs").size() == 1
 			&& ClientState.state.getAsJsonArray("convs").get(0).getAsJsonObject().getAsJsonArray("msgs").get(0).getAsJsonObject().get("t").getAsString().equals("ola Alice"));
-		check("notificacao + som", mc().player.notices.stream().anyMatch(s -> s.contains("Mensagem de Bob")) && !CelularCraftClient.SFX.isEmpty());
+		check("aviso no celular (nao na barra de acao) + som", Toasts.LOG.stream().anyMatch(s -> s.equals("Bob|ola Alice")) && HandNotice.active(System.currentTimeMillis())
+			&& mc().player.notices.stream().noneMatch(s -> s.contains("Bob")) && !CelularCraftClient.SFX.isEmpty());
 		check("nao lida = 1", ClientState.totalUnread() == 1);
 		JsonObject o = J("{\"a\":\"msg\",\"c\":\"" + CelularCraft.dmId("Alice", "Bob") + "\",\"t\":\"oi Bob\"}");
 		LocalPhone.handle(o);
 		check("envio usa /msg real", mc().conn.commands.contains("msg Bob oi Bob"));
 		check("eco do envio escondido", LocalPhone.onGameMessage(Component.translatable("commands.message.display.outgoing", Component.literal("Bob"), Component.literal("oi Bob"))));
 		check("mensagem enviada aparece no historico local", ClientState.state.getAsJsonArray("convs").get(0).getAsJsonObject().getAsJsonArray("msgs").size() == 2);
-		LocalPhone.handle(J("{\"a\":\"call\",\"to\":\"Bob\",\"v\":false}"));
+		LocalPhone.handle(J("{\"a\":\"group\",\"n\":\"x\"}"));
 		check("recurso que exige o mod: mensagem clara", mc().player.notices.stream().anyMatch(s -> s.contains("exigem o CelularCraft instalado no servidor")));
 		check("chat comum nao e consumido", !LocalPhone.onGameMessage(Component.literal("<Bob> oi")));
 		LocalPhone.handle(J("{\"a\":\"set\",\"k\":\"theme\",\"v\":2}"));
@@ -431,6 +444,9 @@ public class Harness {
 		int pA = pass, fA = fail;
 		HandPhoneHarness.run();
 		int p11 = pass - pA, f11 = fail - fA;
+		int pB = pass, fB = fail;
+		Rev9Harness.run();
+		int p12 = pass - pB, f12 = fail - fB;
 		System.out.println("\nRESUMO POR BLOCO (stubs, sem o jogo real):");
 		System.out.println("  servidor (PhoneManager):     " + p1 + " ok, " + f1 + " falhas");
 		System.out.println("  cliente (ServerSupport/Local): " + p2 + " ok, " + f2 + " falhas");
@@ -443,6 +459,7 @@ public class Harness {
  		System.out.println("  3.3.0 looks/sessao/tela 3D/modelo v2/off hand: " + p9 + " ok, " + f9 + " falhas");
 		System.out.println("  3.3.0 rev5 foto de perfil/papel de parede do arquivo: " + p10 + " ok, " + f10 + " falhas");
 		System.out.println("  3.3.0 rev8 celular da mao (chamadas/mensagens na tela 3D): " + p11 + " ok, " + f11 + " falhas");
+		System.out.println("  3.3.0 rev9 mensagens no celular / chamadas sem plugin / vistas 1a-2a-3a: " + p12 + " ok, " + f12 + " falhas");
 		System.out.println("RESULTADO: " + pass + " ok, " + fail + " falhas");
 		System.exit(fail == 0 ? 0 : 1);
 	}
