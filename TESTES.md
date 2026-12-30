@@ -5,7 +5,7 @@ Tres categorias, que NAO se misturam:
 | Categoria | O que e | Situacao nesta versao |
 |---|---|---|
 | **Build real (Gradle)** | `./gradlew build` do mod e de `paper-plugin/` | **NAO executado** (sem acesso aos repositorios). So o seu GitHub Actions confirma. |
-| **Testes com stubs** | `tools/harness/run.sh`: codigo real de `common/`, `FabricHost`, `ServerProtocol` e de parte do cliente contra substitutos minimos; `tools/harness/paper-check.sh` | **507 verificacoes, 0 falhas** (tabela abaixo) + **16 do guarda de separacao** (`separation-test.sh`). Prova a LOGICA, nao o jogo, nem o Fabric/Paper reais. |
+| **Testes com stubs** | `tools/harness/run.sh`: codigo real de `common/`, `FabricHost`, `ServerProtocol` e de parte do cliente contra substitutos minimos; `tools/harness/paper-check.sh` | **529 verificacoes, 0 falhas** (tabela abaixo) + **16 do guarda de separacao** (`separation-test.sh`). Prova a LOGICA, nao o jogo, nem o Fabric/Paper reais. |
 | **Testes reais no Minecraft/Paper/SVC** | Cliente + servidor + Simple Voice Chat de verdade | **Nenhum foi executado.** Tudo marcado NAO TESTADO precisa ser conferido por voce. |
 
 **Compilacao:** nem o mod nem o plugin foram compilados aqui; **por isso nao ha .jar**. Alem dos stubs foram feitas: checagem de sintaxe de todos os fontes (`javac` so com parse),
@@ -26,7 +26,8 @@ Nada disso verifica as assinaturas REAIS do Minecraft, Fabric ou Paper: se um st
 | 3.3.0 rev5 (`ImageHarness`): leitura de PNG/JPG/GIF/BMP, transparencia, limites (16 MB, 8192 px, vazio, truncado, texto .png), `fit`/`cover`/circulo, PNG de ida e volta, gravar/reler/remover `profile.png` e `wallpaper.png`, arquivo salvo corrompido, tela 3D com papel de parede/foto | 45 (inclui o divisor de captura em 13 tamanhos de janela) |
 | 3.3.0 rev8 (`HandPhoneHarness`): aviso de mensagem (HandNotice), tela de chamada (botoes, cronometro, textos longos), faixa de mensagem | 16 |
 | 3.3.0 rev9 (`Rev9Harness`): `WhisperParser` (formatos e falsos positivos), `LocalCall` (maquina de estados, codigo no fio, 30 s, ocupado), `CallView`, `LocalPhone` (mensagens no celular, chamadas sem plugin, DND, limite de frequencia) + 5 verificacoes novas de `pview`/quadros no servidor | 67 (+5 no bloco do servidor) |
-| **Total** | **507 ok, 0 falhas** (72+47+16+56+34+49+13+92+45+16+67) |
+| 3.3.0 rev10 (`Rev10Harness`): regras do celular na off hand (`OffhandRule`), qualidade da foto de perfil/papel de parede (tamanho guardado, escala da tela, reducao com pesos fracionarios), comandos da janela de arquivos do sistema (`FileDialogCmd`, inclusive titulo malicioso) | 22 |
+| **Total** | **529 ok, 0 falhas** (72+47+16+56+34+49+13+92+45+16+67+22) |
 
 **rev4:** as colecoes de particulas foram REMOVIDAS (os testes delas - `CreatorHarness`, partes de `CosHarness`/`LookHarness` - sairam junto; por isso o total caiu de 485 para 374). Nao ha mais teste de `openssl`.
 Nao existe teste automatico para: Enter no chat, captura de foto, modo avatar da videochamada, a janela de arquivos (`FilePicker`/tinyfd), arrastar e soltar (`onFilesDrop`) e o desenho da foto/papel de parede na GUI (tudo isso depende de classes reais do Minecraft).
@@ -174,7 +175,7 @@ Contagem: servidor 3.1 = 56 verificacoes (`PhotoHarness`), cliente 3.1 = 34 (`Cl
 
 
 ## 3.3.0 - o que foi executado de fato nesta entrega
-- `bash tools/harness/run.sh` -> `RESULTADO: 507 ok, 0 falhas` (stubs; logica pura e geometria; NAO o jogo).
+- `bash tools/harness/run.sh` -> `RESULTADO: 529 ok, 0 falhas` (stubs; logica pura e geometria; NAO o jogo).
 - `bash tools/harness/flow-check.sh` -> OK (erros de lambda/fluxo; nao verifica simbolos do Minecraft).
 - `bash tools/check-separation.sh`, `bash tools/harness/separation-test.sh` (16 ok), `bash tools/harness/paper-check.sh` (contra stubs do Bukkit).
 - Varredura javac de TODOS os fontes do cliente/mod: so restam "simbolo nao encontrado" de classes do Minecraft/Fabric/SLF4J (esperado sem as dependencias); nenhum simbolo proprio do projeto faltando.

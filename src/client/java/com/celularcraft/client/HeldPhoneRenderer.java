@@ -30,7 +30,8 @@ import java.util.Map;
  *     celular e posto exatamente na mao ({@link OffHandPose}). Se o mixin nao rodar, ou se o jogador tem item na off hand /
  *     esta usando item / nadando etc., o celular aparece flutuando a frente do corpo (modo 3.1/3.2).</li>
  * </ul>
- * Nao e um item registrado (funciona em servidores sem Fabric) e nao mexe no item real da off hand. Qualquer excecao desliga o
+ * Nao e um item registrado (funciona em servidores sem Fabric) e nao mexe no item real da off hand: se ela tem um item, ele
+ * apenas deixa de ser DESENHADO enquanto o celular esta a mostra ({@link OffhandHide}) e volta quando o celular e guardado. Qualquer excecao desliga o
  * desenho 3D (veja {@link #failed()}) e o celular do canto da tela assume.
  */
 public final class HeldPhoneRenderer {
@@ -138,7 +139,9 @@ public final class HeldPhoneRenderer {
 		double[] r = {-cyw, 0, -syw};
 		double[] u = {r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]};
 		boolean slim = pl.getSkin().model() == PlayerModelType.SLIM;
-		boolean armFree = pl.getOffhandItem().isEmpty();
+		// o celular ocupa o lugar da off hand: o item dela e escondido so no desenho (OffhandHide), mas continua no slot
+		boolean usingOff = pl.isUsingItem() && pl.getUsedItemHand() == net.minecraft.world.InteractionHand.OFF_HAND;
+		boolean armFree = OffhandRule.firstPersonArm(pl.getOffhandItem().isEmpty(), OffhandHide.firstHooked(), usingOff);
 		double t = System.nanoTime() / 1e9;
 		PoseStack.Pose pose = matrices.last();
 		double scale = ClientConfig.phoneScale / 100.0;
@@ -154,7 +157,7 @@ public final class HeldPhoneRenderer {
 			shoulder = shift(fp.shoulder(), r, u, ox, oy);
 			base = fp.basis();
 		} else {
-			// off hand ocupada: o item vanilla ja ocupa o canto esquerdo, entao o celular aparece a direita, sem braco (modo antigo)
+			// off hand em uso (ou o gancho que esconde o item nao esta ativo): o item vanilla ocupa o canto esquerdo, entao o celular aparece a direita, sem braco (modo antigo)
 			double out = 1.0 - e;
 			double fwd = 0.46 - 0.06 * out, side = 0.19 + 0.12 * out, up = -0.21 - 0.42 * out;
 			center = new double[]{f[0] * fwd + r[0] * side + u[0] * up, f[1] * fwd + r[1] * side + u[1] * up, f[2] * fwd + r[2] * side + u[2] * up};

@@ -52,6 +52,11 @@ public final class ArmPoseHook {
 		return until != null && until >= System.currentTimeMillis() && forced(entityId);
 	}
 
+	/** A entidade esta sendo desenhada agora na janela da videochamada (com o celular)? */
+	public static boolean isForced(int entityId) {
+		return forced(entityId);
+	}
+
 	private static boolean forced(int entityId) {
 		Long until = FORCED.get(entityId);
 		return until != null && until >= System.currentTimeMillis();

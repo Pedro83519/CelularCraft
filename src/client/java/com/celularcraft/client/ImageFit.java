@@ -125,21 +125,41 @@ public final class ImageFit {
 		return new Img(dw, dh, out);
 	}
 
+	/**
+	 * Media de area com pesos fracionarios: cada pixel de origem entra proporcionalmente ao quanto da janela (x0..x1, y0..y1) ele
+	 * cobre. Sem isso as bordas da janela ficam "tudo ou nada" e a reducao parece serrilhada (principalmente em fotos de perfil
+	 * pequenas).
+	 */
 	private static int area(Img s, double x0, double y0, double x1, double y1) {
 		int ix0 = clamp((int) Math.floor(x0), s.w), ix1 = clamp((int) Math.ceil(x1) - 1, s.w);
 		int iy0 = clamp((int) Math.floor(y0), s.h), iy1 = clamp((int) Math.ceil(y1) - 1, s.h);
-		long r = 0, g = 0, b = 0, n = 0;
+		double r = 0, g = 0, b = 0, n = 0;
 		for (int y = iy0; y <= iy1; y++) {
+			double wy = Math.min(y + 1, y1) - Math.max(y, y0);
+			if (wy <= 0) continue;
 			for (int x = ix0; x <= ix1; x++) {
+				double wx = Math.min(x + 1, x1) - Math.max(x, x0);
+				if (wx <= 0) continue;
+				double wgt = wx * wy;
 				int c = s.argb[y * s.w + x];
-				r += (c >> 16) & 255;
-				g += (c >> 8) & 255;
-				b += c & 255;
-				n++;
+				r += ((c >> 16) & 255) * wgt;
+				g += ((c >> 8) & 255) * wgt;
+				b += (c & 255) * wgt;
+				n += wgt;
 			}
 		}
-		if (n == 0) return 0xFF000000;
-		return 0xFF000000 | (int) (r / n) << 16 | (int) (g / n) << 8 | (int) (b / n);
+		if (n <= 0) return px4(s, ix0, iy0);
+		return 0xFF000000 | (int) Math.round(r / n) << 16 | (int) Math.round(g / n) << 8 | (int) Math.round(b / n);
+	}
+
+	private static int px4(Img s, int x, int y) {
+		return 0xFF000000 | px(s, x, y);
+	}
+
+	/** Fator inteiro entre os pixels reais da janela e os pixels da interface do jogo (1 a 4): quanto a textura deve ser maior para ficar nitida. */
+	public static int deviceScale(int framebufferW, int guiW) {
+		if (framebufferW <= 0 || guiW <= 0) return 1;
+		return Math.max(1, Math.min(4, Math.round(framebufferW / (float) guiW)));
 	}
 
 	private static int bilinear(Img s, double cx, double cy) {

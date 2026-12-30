@@ -80,8 +80,9 @@ public final class HeldPhones {
 
 	/**
 	 * Quanto o braco esquerdo deve estar na pose de uso (0..1, suavizado) para este jogador. 0 quando o celular nao esta na
-	 * mao, quando o 3D esta desligado ou quando o jogador nao pode "usar" o celular na off hand (item na off hand, usando item,
-	 * nadando, planando, dormindo, montado). Nesses casos o celular aparece flutuando a frente do corpo (modo antigo).
+	 * mao, quando o 3D esta desligado ou quando o jogador nao pode "usar" o celular na off hand (usando item, nadando, planando,
+	 * dormindo, montado). Nesses casos o celular aparece flutuando a frente do corpo (modo antigo). Item na off hand NAO impede:
+	 * o item e escondido (so o desenho) enquanto o celular esta a mostra; se o gancho que esconde nao esta ativo, vale a regra antiga.
 	 */
 	public static float armBlend(net.minecraft.client.player.AbstractClientPlayer p) {
 		if (!offHandEligible(p)) return 0f;
@@ -93,7 +94,7 @@ public final class HeldPhones {
 	public static boolean offHandEligible(net.minecraft.client.player.AbstractClientPlayer p) {
 		if (!PhoneHud.hand3dActive()) return false;
 		return !(p.isSpectator() || p.isInvisible() || p.isSleeping() || p.isFallFlying() || p.isSwimming() || p.isPassenger()
-			|| p.isUsingItem() || !p.getOffhandItem().isEmpty());
+			|| p.isUsingItem() || !OffhandRule.thirdPersonItemOk(p.getOffhandItem().isEmpty(), OffhandHide.thirdHooked()));
 	}
 
 	public static void reset() {

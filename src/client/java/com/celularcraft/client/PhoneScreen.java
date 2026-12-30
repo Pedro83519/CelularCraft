@@ -427,10 +427,16 @@ public class PhoneScreen extends Screen {
 			Draw.rrect(g, px - 4, py - 4, PW + 8, ph + 8, 0xFF08080B);
 			if (p == Page.HOME) {
 				PixTextures.Tex wt = null;
-				if (wallCustom) wt = PixTextures.get("cwall:" + wallVer, PW, ph, pxl -> {
-					Pix cw2 = CustomImages.wallpaperPix(PW, ph);
-					if (cw2 != null) System.arraycopy(cw2.px, 0, pxl.px, 0, PW * ph);
-				});
+				if (wallCustom) {
+					// papel de parede na resolucao real da tela (nitido), com limite de tamanho
+					var win = Minecraft.getInstance().getWindow();
+					int sc = Math.max(1, Math.min(ImageFit.deviceScale(win.getWidth(), win.getGuiScaledWidth()), Math.min(1024 / PW, 1536 / ph)));
+					final int tw = PW * sc, th2 = ph * sc;
+					wt = PixTextures.get("cwall:" + wallVer, tw, th2, pxl -> {
+						Pix cw2 = CustomImages.wallpaperPix(tw, th2);
+						if (cw2 != null) System.arraycopy(cw2.px, 0, pxl.px, 0, tw * th2);
+					});
+				}
 				if (wt == null && wallLook != null) wt = PixTextures.get("wall:" + wallLook.id(), PW, ph, pxl -> LookArt.wallpaper(pxl, wallLook, 0, 0, PW, ph));
 				if (wt != null) PixTextures.draw(g, wt, px, py, PW, ph);
 				else g.fillGradient(px + 1, py + 1, px + PW - 1, py + ph - 1, wall[0], wall[1]);
@@ -1126,9 +1132,10 @@ public class PhoneScreen extends Screen {
 				set("wallpaper", idx);
 			});
 		}
-		int by2 = wy + 2 * (wh + 12) - 8;
+		int by2 = Math.min(wy + 2 * (wh + 12) - 8, y1 - 16);
 		int half = (cw - 4) / 2;
-		button(customWall ? "Trocar foto..." : "Minha foto...", cx0, by2, customWall ? half : cw, 14, customWall ? t.accent() : t.surface2(), customWall ? WHITE : t.text(), () -> chooseImage(false));
+		button(customWall ? "Trocar..." : "Do meu computador...", cx0, by2, customWall ? half : cw, 14, customWall ? t.accent() : t.surface2(), customWall ? WHITE : t.text(), () -> chooseImage(false));
+		if (!customWall) text("ou arraste uma imagem para o jogo", cx0, by2 + 16, t.sub());
 		if (customWall) button("Remover", cx0 + half + 4, by2, half, 14, t.surface2(), t.text(), () -> {
 			CustomImages.clearWallpaper();
 			rebuildWidgets();
@@ -1962,7 +1969,7 @@ public class PhoneScreen extends Screen {
 	/** Abre a janela de arquivos do sistema para escolher a foto de perfil (profile) ou o papel de parede. */
 	private void chooseImage(boolean profile) {
 		FilePicker.pickImage(profile ? "Escolha a foto de perfil" : "Escolha o papel de parede", path -> {
-			if (path == null) Toasts.info("Nenhum arquivo. Se a janela nao abriu, arraste a imagem para o jogo");
+			if (path == null) Toasts.info("Nenhum arquivo escolhido. Se a janela nao abriu, arraste a imagem para o jogo");
 			else importImage(profile, path);
 		});
 	}
@@ -1991,13 +1998,18 @@ public class PhoneScreen extends Screen {
 		th.start();
 	}
 
-	/** Arrastar uma imagem para a janela do jogo: na pagina Perfil vira foto de perfil, em Aparencia vira papel de parede. */
+	/** Arrastar uma imagem para a janela do jogo: no Perfil vira foto de perfil; no Inicio, em Aparencia ou em Tela 3D vira papel de parede. */
 	@Override
 	public void onFilesDrop(List<Path> paths) {
 		if (paths == null || paths.isEmpty()) return;
-		if (page == Page.PROFILE) importImage(true, paths.get(0));
-		else if (page == Page.APPEARANCE) importImage(false, paths.get(0));
-		else Toasts.info("Abra Perfil ou Aparencia e solte a imagem aqui");
+		Path first = paths.get(0);
+		if (!FileDialogCmd.isImageName(first.getFileName() == null ? "" : first.getFileName().toString())) {
+			Toasts.info("Use uma imagem PNG, JPG, GIF ou BMP");
+			return;
+		}
+		if (page == Page.PROFILE) importImage(true, first);
+		else if (page == Page.APPEARANCE || page == Page.HOME || page == Page.DISPLAY) importImage(false, first);   // papel de parede
+		else Toasts.info("Solte a imagem em Inicio/Aparencia (papel de parede) ou em Perfil (foto)");
 	}
 
 	private void profilePrivacy(int y, boolean sup) {

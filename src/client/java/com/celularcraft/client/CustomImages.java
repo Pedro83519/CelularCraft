@@ -7,14 +7,15 @@ import java.nio.file.StandardCopyOption;
 
 /**
  * Foto de perfil e papel de parede escolhidos pelo jogador no explorador de arquivos. Ficam so neste computador
- * (config/celularcraft/custom/profile.png e wallpaper.png, ja reduzidos): NAO sao enviados ao servidor, entao os outros
+ * (config/celularcraft/custom/profile.png e wallpaper.png, ja reduzidos, com bastante resolucao para a tela nao ficar serrilhada): NAO sao enviados ao servidor, entao os outros
  * jogadores nao os veem. Codigo puro (sem classes do Minecraft), testado no harness.
  */
 public final class CustomImages {
 	private CustomImages() {}
 
-	public static final int PROFILE_SIZE = 128;
-	public static final int WALL_MAX_W = 360, WALL_MAX_H = 640;
+	/** Lado maximo da foto de perfil guardada (a imagem nunca e ampliada: se o original e menor, fica no tamanho dele). */
+	public static final int PROFILE_SIZE = 512;
+	public static final int WALL_MAX_W = 720, WALL_MAX_H = 1280;
 
 	private static Path dir;
 	private static boolean loaded;
@@ -59,10 +60,17 @@ public final class CustomImages {
 		Files.move(tmp, dir.resolve(name), StandardCopyOption.REPLACE_EXISTING);
 	}
 
-	/** Importa a foto de perfil (recorte quadrado central, 128x128). Pode demorar: chame fora da thread principal. */
+	/** Lado da foto de perfil guardada para uma imagem w x h: o menor lado do original, entre 64 e {@link #PROFILE_SIZE}. */
+	public static int profileSide(int w, int h) {
+		return Math.max(64, Math.min(PROFILE_SIZE, Math.min(w, h)));
+	}
+
+	/** Importa a foto de perfil (recorte quadrado central, ate 512x512, sem ampliar). Pode demorar: chame fora da thread principal. */
 	public static synchronized void importProfile(Path src) throws IOException {
 		if (dir == null) throw new IOException("pasta nao definida");
-		ImageFit.Img img = ImageFit.cover(ImageFit.read(src), PROFILE_SIZE, PROFILE_SIZE);
+		ImageFit.Img orig = ImageFit.read(src);
+		int side = profileSide(orig.w(), orig.h());
+		ImageFit.Img img = ImageFit.cover(orig, side, side);
 		save("profile.png", img);
 		profile = img;
 		profileVer++;
@@ -70,7 +78,7 @@ public final class CustomImages {
 		loaded = true;
 	}
 
-	/** Importa o papel de parede (reduzido para no maximo 360x640, mantendo a proporcao; o corte final e feito ao desenhar). */
+	/** Importa o papel de parede (reduzido para no maximo 720x1280, mantendo a proporcao; o corte final e feito ao desenhar). */
 	public static synchronized void importWallpaper(Path src) throws IOException {
 		if (dir == null) throw new IOException("pasta nao definida");
 		ImageFit.Img img = ImageFit.fit(ImageFit.read(src), WALL_MAX_W, WALL_MAX_H);

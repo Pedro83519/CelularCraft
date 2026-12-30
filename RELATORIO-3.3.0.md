@@ -115,7 +115,7 @@ Extraia por cima de um repositorio 3.2.0-rev4 limpo; nenhum arquivo foi removido
 - **Teclas novas (Controles > CelularCraft, remapeaveis):** **Y atende** e **U recusa/cancela/desliga**, com o celular na mao e sem nenhuma tela aberta. Para mutar, camera, mensagens etc. continue usando P (tela cheia).
 - **Mensagens na tela da mao:** mensagem nova mostra uma faixa no topo da tela do celular (remetente + previa) por 5 s, respeitando Notificacoes / Nao perturbar / silenciados (a mesma regra dos avisos). Alem disso a tela da mao continua espelhando o ultimo aplicativo aberto (lista de conversas, conversa, chamadas...).
 - **Mundo + celular visivel:** no modo Mundo da videochamada o braco e o celular em 1a pessoa deixam de ser desenhados apenas no quadro que sera capturado (1 quadro a cada ~250 ms), para o outro lado nao ver o seu celular na frente. Efeito colateral possivel: leve piscar do celular na sua vista (nao testado no jogo).
-- **Testado (stubs):** 16 verificacoes novas (aviso de mensagem e expiracao, botoes e cronometro da tela de chamada, textos longos/vazios, faixa em varias telas); `run.sh` 507 ok. **NAO testado no jogo:** subida automatica, teclas Y/U, brilho da tela, piscar no modo Mundo, aparencia real da tela 3D.
+- **Testado (stubs):** 16 verificacoes novas (aviso de mensagem e expiracao, botoes e cronometro da tela de chamada, textos longos/vazios, faixa em varias telas); `run.sh` 529 ok. **NAO testado no jogo:** subida automatica, teclas Y/U, brilho da tela, piscar no modo Mundo, aparencia real da tela 3D.
 - **Limite:** o celular da mao continua so mostrando (nao da pra clicar nele); para interagir use P.
 
 ## 13. rev9 - mensagens no celular, chamadas sem plugin, vistas 1a/2a/3a
@@ -132,5 +132,23 @@ use o proximo/grupo do Simple Voice Chat. Quem nao tem o mod ve o codigo no chat
 2a = personagem de costas (modelo girado 180 graus no `ArmPoseHook`, so enquanto desenhado na tela), 3a = de frente (padrao). A camera de quem esta sendo mostrado nunca e trocada. Sem plugin a 1a pessoa e pulada.
 O antigo ajuste `selfieCam` do `client.json` e migrado (avatar -> 3a, mundo -> 1a).
 
-**Testado (stubs):** 72 verificacoes novas (parser, maquina de estados, `LocalPhone`, vistas, `pview`/quadros no servidor); `run.sh` 507 ok. **NAO testado no jogo:** a aparencia do personagem de costas
+**Testado (stubs):** 72 verificacoes novas (parser, maquina de estados, `LocalPhone`, vistas, `pview`/quadros no servidor); `run.sh` 529 ok. **NAO testado no jogo:** a aparencia do personagem de costas
 (depende do `Model.root().yRot` no `HumanoidModelMixin`), `/msg` em servidores reais, formatos de plugins que nao estejam na lista, e qualquer coisa de audio.
+
+## 14. rev10 - celular no lugar da off hand, foto de perfil nitida, janela de arquivos
+
+**Off hand.** O celular agora ocupa SEMPRE o lugar da off hand (braco esquerdo), mesmo com item nela. Enquanto o celular esta a mostra, o item da off hand NAO e desenhado,
+mas continua no slot (nada e movido nem consumido); ao guardar o celular o item reaparece. Dois ganchos (mixins, so cliente, tolerantes a falha):
+`ItemInHandRendererMixin` (1a pessoa: o `ItemStack` do metodo `renderArmWithItem` vira vazio so na hora de desenhar, escolhido pelo tipo do argumento) e
+`LivingEntityMixin` (3a pessoa e janela da videochamada: `getItemHeldByArm(LEFT)` devolve vazio so para desenhar, so em entidades do cliente). Se um gancho nao for
+aplicado nesta versao, `OffhandRule` volta ao comportamento anterior para nao sobrepor o celular ao item (1a: celular ao lado, sem braco; 3a: celular flutuando).
+Comendo/bloqueando com a off hand o item fica visivel e o celular sai da frente. Jogador canhoto: o celular continua na mao esquerda (esconde o que estiver nela).
+**NAO testado no jogo** (mixins nao rodam no harness; nomes conferidos em mappings/yarn: `renderArmWithItem`, `getItemHeldByArm`/`getStackInArm`).
+
+**Foto de perfil.** Guardada ate 512x512 (antes 128), sem ampliar originais menores; reducao com media de area de pesos fracionarios (antes "tudo ou nada" nas bordas);
+a textura e gerada na resolucao REAL da tela (tamanho x escala da interface) em vez de uma miniatura ampliada. Mesma ideia no papel de parede (guardado ate 720x1280, textura na resolucao da tela).
+
+**Papel de parede / foto pelo Explorador.** Botao "Do meu computador..." em Aparencia (ancorado dentro da tela) e arrastar e soltar a imagem em Inicio, Aparencia, Tela 3D (papel de parede) ou Perfil (foto).
+A janela de arquivos tenta o tinyfd do LWJGL e, se ele nao existir/falhar (ou fechar na hora), o comando do sistema: PowerShell (Windows), osascript (macOS), zenity/kdialog/yad (Linux).
+
+**Testado (stubs):** 22 verificacoes novas; `run.sh` 529 ok. **NAO testado no jogo:** os ganchos da off hand, a nitidez real da foto, a janela de arquivos (qualquer SO).

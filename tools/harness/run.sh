@@ -19,7 +19,7 @@ M="$Z/main/java/com/celularcraft"
 {
   find "$HERE/stubs" "$HERE/test" "$ROOT/common/src/main/java" -name '*.java'
   for f in FabricHost CelularPayload CelularCraft; do echo "$M/$f.java"; done
-  for f in ClientState LocalPhone ServerSupport ClientNet Theme PhotoStore PhoneGeometry ClientConfig Pix PixFont PixFontData LookArt LookState PhoneSession ScreenFace ScreenAnim PhoneMesh OffHandPose ImageFit CustomImages HandNotice WhisperParser LocalCall CallView; do echo "$Z/client/java/com/celularcraft/client/$f.java"; done
+  for f in ClientState LocalPhone ServerSupport ClientNet Theme PhotoStore PhoneGeometry ClientConfig Pix PixFont PixFontData LookArt LookState PhoneSession ScreenFace ScreenAnim PhoneMesh OffHandPose ImageFit CustomImages HandNotice WhisperParser LocalCall CallView OffhandRule FileDialogCmd; do echo "$Z/client/java/com/celularcraft/client/$f.java"; done
 } > "$OUT/sources.txt"
 mkdir -p "$OUT/classes"
 rc=0

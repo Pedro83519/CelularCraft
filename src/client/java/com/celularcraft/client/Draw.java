@@ -98,7 +98,7 @@ public final class Draw {
 
 	private static boolean isMe(String uuid) {
 		var pl = Minecraft.getInstance().player;
-		return pl != null && uuid.equals(pl.getUUID().toString());
+		return pl != null && (uuid.equals(pl.getUUID().toString()) || uuid.equals(pl.getName().getString()));
 	}
 
 	/** Avatar redondo: rosto da skin quando disponivel, senao inicial colorida. */
@@ -107,9 +107,13 @@ public final class Draw {
 		if (r >= 6 && uuid != null && !uuid.isEmpty() && CustomImages.hasProfile() && isMe(uuid)) {
 			int d = 2 * r - 2;
 			final int ver = CustomImages.profileVersion();
-			PixTextures.Tex tex = PixTextures.get("cpfp:" + ver, d, d, p -> {
-				Pix c = CustomImages.profileCircle(d);
-				if (c != null) System.arraycopy(c.px, 0, p.px, 0, d * d);
+			// textura na resolucao REAL da tela (d x escala da interface): cada pixel da tela recebe um pixel da foto, sem ampliar
+			// uma miniatura minuscula (o que deixava a foto borrada/serrilhada)
+			var win = Minecraft.getInstance().getWindow();
+			final int dd = Math.min(512, d * ImageFit.deviceScale(win.getWidth(), win.getGuiScaledWidth()));
+			PixTextures.Tex tex = PixTextures.get("cpfp:" + ver, dd, dd, p -> {
+				Pix c = CustomImages.profileCircle(dd);
+				if (c != null) System.arraycopy(c.px, 0, p.px, 0, dd * dd);
 			});
 			if (tex != null) {
 				PixTextures.draw(g, tex, cx - d / 2, cy - d / 2, d, d);

@@ -139,8 +139,8 @@ public class ImageHarness {
 		int v0 = CustomImages.profileVersion(), w0 = CustomImages.wallpaperVersion();
 		CustomImages.importProfile(png);
 		CustomImages.importWallpaper(jpg);
-		check("importar grava profile.png (128x128) e wallpaper.png (reduzido)", Files.size(store.resolve("profile.png")) > 0 && Files.size(store.resolve("wallpaper.png")) > 0
-			&& ImageFit.fromPng(Files.readAllBytes(store.resolve("profile.png"))).w() == 128);
+		check("importar grava profile.png (lado = menor lado do original, sem ampliar) e wallpaper.png (reduzido)", Files.size(store.resolve("profile.png")) > 0 && Files.size(store.resolve("wallpaper.png")) > 0
+			&& ImageFit.fromPng(Files.readAllBytes(store.resolve("profile.png"))).w() == CustomImages.profileSide(300, 200));
 		check("versoes mudam ao importar (chave de cache das texturas)", CustomImages.profileVersion() != v0 && CustomImages.wallpaperVersion() != w0);
 		Pix wp = CustomImages.wallpaperPix(96, 171), wp2 = CustomImages.wallpaperPix(96, 171), wp3 = CustomImages.wallpaperPix(150, 272);
 		check("papel de parede: tamanho pedido, cache, outro tamanho gera outro", wp.w == 96 && wp.h == 171 && wp == wp2 && wp3.w == 150 && wp3.h == 272);

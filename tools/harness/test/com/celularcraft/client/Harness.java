@@ -447,6 +447,9 @@ public class Harness {
 		int pB = pass, fB = fail;
 		Rev9Harness.run();
 		int p12 = pass - pB, f12 = fail - fB;
+		int pC = pass, fC = fail;
+		Rev10Harness.run();
+		int p13 = pass - pC, f13 = fail - fC;
 		System.out.println("\nRESUMO POR BLOCO (stubs, sem o jogo real):");
 		System.out.println("  servidor (PhoneManager):     " + p1 + " ok, " + f1 + " falhas");
 		System.out.println("  cliente (ServerSupport/Local): " + p2 + " ok, " + f2 + " falhas");
@@ -460,6 +463,7 @@ public class Harness {
 		System.out.println("  3.3.0 rev5 foto de perfil/papel de parede do arquivo: " + p10 + " ok, " + f10 + " falhas");
 		System.out.println("  3.3.0 rev8 celular da mao (chamadas/mensagens na tela 3D): " + p11 + " ok, " + f11 + " falhas");
 		System.out.println("  3.3.0 rev9 mensagens no celular / chamadas sem plugin / vistas 1a-2a-3a: " + p12 + " ok, " + f12 + " falhas");
+		System.out.println("  3.3.0 rev10 celular na off hand / qualidade da foto / janela de arquivos: " + p13 + " ok, " + f13 + " falhas");
 		System.out.println("RESULTADO: " + pass + " ok, " + fail + " falhas");
 		System.exit(fail == 0 ? 0 : 1);
 	}
